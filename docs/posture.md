@@ -70,10 +70,12 @@ Quantum-vulnerable, Not assessed, Hybrid, Quantum-safe:
 
 Each part is listed on the asset page, linked.
 
-## Choices to confirm
+## Choices made
 
 These go beyond, or differ from, the visual system's README and the
-design notes. Each is one line in the code to change.
+design notes. All eight are accepted for now (2026-12-19). Each is one
+line in the code to change. The NSA's advisory of 2026-12-01 ("Immediate
+Actions Push Toward PQC") may change some; it will be read later.
 
 1. **RSA, DH or EC with no key size: Quantum-vulnerable,** with the note
    "Key size not stated". The visual system's example rule says

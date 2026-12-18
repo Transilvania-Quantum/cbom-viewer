@@ -116,7 +116,7 @@ to browse; the decisions (statuses) are per migration item.
   read as 1.7, with a notice.
 - **Posture, not exposure.** Section 6's four buckets became the visual
   system's five postures; [posture.md](posture.md) has the rules and the
-  choices to confirm.
+  choices made (accepted for now, 2026-12-19).
 - **Generic first.** Stage 1 gives no meaning to any vendor property,
   ours included: they are shown raw, by namespace. Stage 2 reads `tq:`
   (section 3.6).
@@ -322,6 +322,12 @@ Changes to cbom-tools, so the viewer can be excellent from the file alone:
   property description (section 8) is published.
 - Should the operating system, Tor and I2P be components, so that the 45
   assets without a provider get one (section 7)?
+- Does the NSA's advisory of 2026-12-01 ("Immediate Actions Push Toward
+  PQC") change any posture rule? Later (decided 2026-12-19); it needs the
+  PDF saved in the repository first.
+- A query syntax for the asset search (field and value terms, as
+  proposed on 2026-12-18)? Not now (decided 2026-12-19); search stays
+  plain text, and the filters do the rest.
 
 ## 10. Reference: the Bitcoin Core v32.1 CBOM
 

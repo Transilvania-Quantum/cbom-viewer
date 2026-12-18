@@ -66,7 +66,7 @@ npm run typecheck
   viewer.
 - [docs/design.md](docs/design.md): the ideas and the decisions.
 - [docs/posture.md](docs/posture.md): how quantum posture is decided, and
-  the choices to confirm.
+  the choices made.
 - [docs/tq-properties.md](docs/tq-properties.md): the properties
   cbom-tools adds, what the viewer does with each, and what it asks of
   cbom-tools.

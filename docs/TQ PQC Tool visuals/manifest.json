@@ -1,0 +1,167 @@
+{
+  "manifestVersion": 3,
+  "name": "TQ PQC Tools",
+  "namespace": "TQ",
+  "files": [
+    "assets/Logos/README.md",
+    "components/AlgoToken/README.md",
+    "components/AppShell/README.md",
+    "components/Button/README.md",
+    "components/DependencyGraph/README.md",
+    "components/EmptyState/README.md",
+    "components/EvidenceDrawer/README.md",
+    "components/EvidenceRef/README.md",
+    "components/FilterChip/README.md",
+    "components/FindingsTable/README.md",
+    "components/HeatGrid/README.md",
+    "components/KpiFigure/README.md",
+    "components/PostureBadge/README.md",
+    "components/PostureBar/README.md",
+    "components/SearchInput/README.md",
+    "components/Tabs/README.md",
+    "components/TimelineRail/README.md",
+    "components/bundle.css",
+    "tokens.css"
+  ],
+  "libraries": [],
+  "components": [
+    {
+      "name": "AlgoToken",
+      "group": "Data",
+      "summary": "One cryptographic identifier in mono, prefixed by its posture glyph (10px)."
+    },
+    {
+      "name": "AppShell",
+      "group": "Layout",
+      "summary": "The navy frame around every TQ tool: a 48px app bar and a 28px timeline rail, both on shell tokens, above the light workspace (ground)."
+    },
+    {
+      "name": "Button",
+      "group": "Actions",
+      "summary": "Three variants."
+    },
+    {
+      "name": "DependencyGraph",
+      "group": "Data",
+      "summary": "The main view of a CBOM tool: components as nodes, and the cryptographic channels between them as edges, each labelled with protocol and key exchange."
+    },
+    {
+      "name": "EmptyState",
+      "group": "Layout",
+      "summary": "What a view shows before it has data, and while a scan is running."
+    },
+    {
+      "name": "EvidenceDrawer",
+      "group": "Layout",
+      "summary": "The right-hand drawer (360px) that opens when a row or graph node is selected."
+    },
+    {
+      "name": "EvidenceRef",
+      "group": "Data",
+      "summary": "The provenance of a finding or a claim: a source-type label and a location."
+    },
+    {
+      "name": "FilterChip",
+      "group": "Actions",
+      "summary": "Toggle filters above a table or graph, and a segmented control for mutually exclusive views (group by, density, theme)."
+    },
+    {
+      "name": "FindingsTable",
+      "group": "Data",
+      "summary": "The inventory table: one row per component (or per asset), algorithms as AlgoTokens, the worst posture as a PostureBadge, an evidence reference and the target…"
+    },
+    {
+      "name": "HeatGrid",
+      "group": "Data",
+      "summary": "A matrix of counts (function × algorithm, component × protocol) on the single-hue seq-1…seq-5 ramp."
+    },
+    {
+      "name": "KpiFigure",
+      "group": "Data",
+      "summary": "A row of three to five headline figures inside one hairline box."
+    },
+    {
+      "name": "PostureBadge",
+      "group": "Posture",
+      "summary": "The quantum-posture verdict for one asset: a glyph plus a fixed word, on its soft ground."
+    },
+    {
+      "name": "PostureBar",
+      "group": "Posture",
+      "summary": "The tools' summary device: one stacked, full-width bar showing the share of assets in each posture, with a legend that gives glyph, word and count."
+    },
+    {
+      "name": "SearchInput",
+      "group": "Actions",
+      "summary": "The single text input in the tools: search across components, algorithms and OIDs."
+    },
+    {
+      "name": "Tabs",
+      "group": "Layout",
+      "summary": "Top-level views of a tool, placed directly under the app bar and rail on a panel strip."
+    },
+    {
+      "name": "TimelineRail",
+      "group": "Regulatory",
+      "summary": "The website's signature regulatory timeline, drawn the same way inside tools and in exported reports so the two read as siblings."
+    }
+  ],
+  "assetGroups": [
+    {
+      "name": "Logos",
+      "order": [
+        "tq-mark-white.png",
+        "tq-mark-black.png",
+        "tq-lockup-black.png",
+        "tq-lockup-white.png"
+      ],
+      "files": [
+        {
+          "path": "assets/Logos/tq-mark-white.png",
+          "id": "e547745dc1b88fbd38fc06e2e6be346a"
+        },
+        {
+          "path": "assets/Logos/tq-mark-black.png",
+          "id": "94753b85b99a22afaf50685c825498dd"
+        },
+        {
+          "path": "assets/Logos/tq-lockup-black.png",
+          "id": "37ca34452bbb660c0acbbee81a0c917c"
+        },
+        {
+          "path": "assets/Logos/tq-lockup-white.png",
+          "id": "0bc4d0f9e973d3835fb73462c9024c28"
+        }
+      ]
+    }
+  ],
+  "storage": {
+    "files": {
+      "assets/Logos/tq-lockup-black.png": {
+        "store": "blob",
+        "id": "37ca34452bbb660c0acbbee81a0c917c",
+        "bytes": 87413,
+        "type": "image/png"
+      },
+      "assets/Logos/tq-lockup-white.png": {
+        "store": "blob",
+        "id": "0bc4d0f9e973d3835fb73462c9024c28",
+        "bytes": 25304,
+        "type": "image/png"
+      },
+      "assets/Logos/tq-mark-black.png": {
+        "store": "blob",
+        "id": "94753b85b99a22afaf50685c825498dd",
+        "bytes": 18779,
+        "type": "image/png"
+      },
+      "assets/Logos/tq-mark-white.png": {
+        "store": "blob",
+        "id": "e547745dc1b88fbd38fc06e2e6be346a",
+        "bytes": 20337,
+        "type": "image/png"
+      }
+    },
+    "blobBytesUsed": 151833
+  }
+}

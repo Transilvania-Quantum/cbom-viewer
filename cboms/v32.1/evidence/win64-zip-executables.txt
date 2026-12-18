@@ -1,0 +1,15 @@
+# Executables in bitcoin-32.1-win64.zip vs bitcoin-32.1-win64-unsigned.zip, 2026-12-13
+# Column 2: signed file cut to the unsigned file's length, PE checksum and security-directory entry zeroed, equals the unsigned file; signature appended right after.
+# Times: SignerInfo signingTime / Sectigo countersignature time (UTC, YYMMDDhhmmss).
+file                                     unsigned==signed-sig   leaf cert                        signingTime / timestampTime
+bitcoin-cli.exe                          True                   Bitcoin Core Code Signing LLC    261027124040Z / 261027124042Z
+bitcoin-qt.exe                           True                   Bitcoin Core Code Signing LLC    261027124034Z / 261027124036Z
+bitcoin-tx.exe                           True                   Bitcoin Core Code Signing LLC    261027124043Z / 261027124046Z
+bitcoin-util.exe                         True                   Bitcoin Core Code Signing LLC    261027124049Z / 261027124051Z
+bitcoin-wallet.exe                       True                   Bitcoin Core Code Signing LLC    261027124037Z / 261027124040Z
+bitcoin.exe                              True                   Bitcoin Core Code Signing LLC    261027124031Z / 261027124033Z
+bitcoind.exe                             True                   Bitcoin Core Code Signing LLC    261027124046Z / 261027124049Z
+test_bitcoin.exe                         True                   Bitcoin Core Code Signing LLC    261027124028Z / 261027124030Z
+
+# Signer certificate SHA-1 thumbprint in every executable: 3A31CC9595E7A30096A8EA77F9DA2A6CB63F766F (same as the installer).
+# Signatures were parsed, not cryptographically validated here; validate on Windows with Get-AuthenticodeSignature.

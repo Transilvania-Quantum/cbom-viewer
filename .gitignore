@@ -1,0 +1,4 @@
+node_modules/
+dist/
+debug-out.txt
+*.log

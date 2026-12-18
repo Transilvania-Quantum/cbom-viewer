@@ -1,0 +1,23 @@
+<!-- @dsCard group="Layout" height=430 subtitle="Right-hand detail for one asset" -->
+<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><title>EvidenceDrawer — preview</title></head>
+<body>
+<div style="display:flex;justify-content:flex-end;background:var(--ground)">
+<aside class="tq-drawer">
+  <div class="tq-drawer-h"><div class="tq-label">Algorithm · api-gateway</div><h3>ECDHE secp256r1</h3><span class="tq-posture" data-p="vulnerable"><svg class="tq-glyph" data-p="vulnerable" viewBox="0 0 12 12" aria-hidden="true"><path d="M6 .6 11.4 6 6 11.4 .6 6Z" fill="currentColor"/></svg>Quantum-vulnerable</span> <span class="tq-policy">Below CNSA 2.0</span></div>
+  <dl>
+    <dt>Primitive</dt><dd class="tq-mono">key-agree</dd>
+    <dt>Used in</dt><dd>TLS 1.3 termination, mTLS to core-ledger</dd>
+    <dt>NIST status</dt><dd>Deprecated after 2030, disallowed after 2035</dd>
+    <dt>Replace with</dt><dd><span class="tq-algo"><svg class="tq-glyph tq-glyph--sm" data-p="hybrid" viewBox="0 0 12 12" aria-hidden="true"><circle cx="6" cy="6" r="4.7" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M6 1.3A4.7 4.7 0 0 0 6 10.7Z" fill="currentColor"/></svg>X25519MLKEM768</span></dd>
+    <dt>Migrate by</dt><dd>2027 · high exposure</dd>
+  </dl>
+  <div class="tq-drawer-sec"><div class="tq-label">Evidence</div>
+    <span class="tq-ev"><span class="tq-ev-src">Config</span><a href="#">helm/gw/values.yaml:41</a></span>
+    <span class="tq-ev"><span class="tq-ev-src">Network</span>443/tcp · captured 17 Dec 2026</span>
+    <span class="tq-ev"><span class="tq-ev-src">Src</span>NIST IR 8547 (Oct 2026)</span>
+  </div>
+</aside></div>
+</body>
+</html>

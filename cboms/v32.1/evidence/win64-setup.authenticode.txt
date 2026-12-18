@@ -1,0 +1,64 @@
+# Authenticode signature of bitcoin-32.1-win64-setup.exe, extracted from the PE security directory (offset 41331712, 12016 bytes). 2026-12-13.
+## Certificates
+subject=C = US, O = DigiCert Inc, OU = www.digicert.com, CN = DigiCert Trusted Root G4
+issuer=C = US, O = DigiCert Inc, OU = www.digicert.com, CN = DigiCert Trusted Root G4
+notAfter=Jan 15 12:00:00 2038 GMT
+                Public-Key: (4096 bit)
+    Signature Algorithm: sha384WithRSAEncryption
+
+subject=C = US, O = "DigiCert, Inc.", CN = DigiCert Trusted G4 Code Signing RSA4096 SHA384 2021 CA1
+issuer=C = US, O = DigiCert Inc, OU = www.digicert.com, CN = DigiCert Trusted Root G4
+notAfter=Apr 28 23:59:59 2036 GMT
+                Public-Key: (4096 bit)
+    Signature Algorithm: sha384WithRSAEncryption
+
+subject=C = US, ST = Delaware, L = Lewes, O = Bitcoin Core Code Signing LLC, CN = Bitcoin Core Code Signing LLC
+issuer=C = US, O = "DigiCert, Inc.", CN = DigiCert Trusted G4 Code Signing RSA4096 SHA384 2021 CA1
+notAfter=May 31 23:59:59 2027 GMT
+                Public-Key: (4096 bit)
+    Signature Algorithm: sha256WithRSAEncryption
+
+subject=C = GB, O = Sectigo Limited, CN = Sectigo Public Time Stamping Root R46
+issuer=C = US, ST = New Jersey, L = Jersey City, O = The USERTRUST Network, CN = USERTrust RSA Certification Authority
+notAfter=Jan 18 23:59:59 2038 GMT
+                Public-Key: (4096 bit)
+    Signature Algorithm: sha384WithRSAEncryption
+
+subject=C = GB, O = Sectigo Limited, CN = Sectigo Public Time Stamping CA R41
+issuer=C = GB, O = Sectigo Limited, CN = Sectigo Public Time Stamping Root R46
+notAfter=Mar 24 23:59:59 2041 GMT
+                Public-Key: (4096 bit)
+    Signature Algorithm: sha384WithRSAEncryption
+
+subject=C = GB, ST = Greater London, O = Sectigo Limited, CN = Sectigo Public Time Stamping Signer R37
+issuer=C = GB, O = Sectigo Limited, CN = Sectigo Public Time Stamping CA R41
+notAfter=Jun 24 23:59:59 2037 GMT
+                Public-Key: (4096 bit)
+    Signature Algorithm: sha384WithRSAEncryption
+
+## SignerInfo / countersignature (openssl asn1parse, selected lines)
+10382:d=5  hl=2 l=   1 prim: INTEGER           :01
+10494:d=6  hl=2 l=  16 prim: INTEGER           :073478E89DB2AB783EF8D6D04BF04154
+10514:d=6  hl=2 l=   9 prim: OBJECT            :sha256
+10532:d=7  hl=2 l=   9 prim: OBJECT            :contentType
+10545:d=8  hl=2 l=  10 prim: OBJECT            :1.3.6.1.4.1.311.2.1.4
+10559:d=7  hl=2 l=   9 prim: OBJECT            :signingTime
+10572:d=8  hl=2 l=  13 prim: UTCTIME           :261027124027Z
+10589:d=7  hl=2 l=  10 prim: OBJECT            :1.3.6.1.4.1.311.2.1.11
+10605:d=9  hl=2 l=  10 prim: OBJECT            :Microsoft Individual Code Signing
+10619:d=7  hl=2 l=   9 prim: OBJECT            :messageDigest
+10668:d=6  hl=2 l=   9 prim: OBJECT            :rsaEncryption
+11205:d=7  hl=2 l=   9 prim: OBJECT            :countersignature
+11224:d=9  hl=2 l=   1 prim: INTEGER           :01
+11316:d=10 hl=2 l=  17 prim: INTEGER           :E74EF255B0504FFADBA6DFF7FC8BA315
+11337:d=10 hl=2 l=   9 prim: OBJECT            :sha384
+11354:d=11 hl=2 l=   9 prim: OBJECT            :contentType
+11367:d=12 hl=2 l=   9 prim: OBJECT            :pkcs7-data
+11380:d=11 hl=2 l=   9 prim: OBJECT            :signingTime
+11393:d=12 hl=2 l=  13 prim: UTCTIME           :261027124028Z
+11410:d=11 hl=2 l=   9 prim: OBJECT            :messageDigest
+11475:d=10 hl=2 l=   9 prim: OBJECT            :rsaEncryption
+
+## Signed vs unsigned installer
+bitcoin-32.1-win64-setup.exe truncated to the length of bitcoin-32.1-win64-setup-unsigned.exe (41331707 bytes),
+with the PE checksum and security-directory entry zeroed in both files: identical.

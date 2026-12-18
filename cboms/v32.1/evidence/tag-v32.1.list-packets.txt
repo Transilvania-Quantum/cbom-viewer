@@ -1,0 +1,10 @@
+$ gpg --list-packets tag-v32.1.sig
+# off=0 ctb=89 tag=2 hlen=3 plen=591
+:signature packet: algo 1, keyid 2EEB9F5CC09526C1
+        version 4, created 1793037843, md5len 0, sigclass 0x00
+        digest algo 8, begin of digest 96 b9
+        hashed subpkt 33 len 21 (issuer fpr v4 CFB16E21C950F67FA95E558F2EEB9F5CC09526C1)
+        hashed subpkt 2 len 4 (sig created 2026-10-26)
+        hashed subpkt 20 len 26 (notation: manu=2,2.5+1.12,0,3)
+        subpkt 16 len 8 (issuer key ID 2EEB9F5CC09526C1)
+        data: [4096 bits]

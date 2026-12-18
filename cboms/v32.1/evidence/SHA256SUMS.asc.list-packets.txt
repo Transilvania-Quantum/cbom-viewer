@@ -1,0 +1,41 @@
+# gpg --list-packets SHA256SUMS.asc (selected lines), run 2026-12-13
+:signature packet: algo 1, keyid 17565732E08E5E41
+	digest algo 8, begin of digest 0e 54
+	hashed subpkt 33 len 21 (issuer fpr v4 152812300785C96444D3334D17565732E08E5E41)
+	hashed subpkt 2 len 4 (sig created 2026-10-27)
+	data: [4096 bits]
+:signature packet: algo 1, keyid D7CC770B81FD22A8
+	digest algo 8, begin of digest 84 16
+	hashed subpkt 33 len 21 (issuer fpr v4 0AD83877C1F0CD1EE9BD660AD7CC770B81FD22A8)
+	hashed subpkt 2 len 4 (sig created 2026-10-27)
+	data: [3072 bits]
+:signature packet: algo 1, keyid 2EEB9F5CC09526C1
+	digest algo 8, begin of digest 53 2d
+	hashed subpkt 33 len 21 (issuer fpr v4 CFB16E21C950F67FA95E558F2EEB9F5CC09526C1)
+	hashed subpkt 2 len 4 (sig created 2026-10-27)
+	data: [4094 bits]
+:signature packet: algo 1, keyid 8E4256593F177720
+	digest algo 8, begin of digest fc 0e
+	hashed subpkt 33 len 21 (issuer fpr v4 F4FC70F07310028424EFC20A8E4256593F177720)
+	hashed subpkt 2 len 4 (sig created 2026-10-27)
+	data: [4091 bits]
+:signature packet: algo 1, keyid E7E2984B6289C93A
+	digest algo 8, begin of digest 54 bb
+	hashed subpkt 33 len 21 (issuer fpr v4 E61773CD6E01040E2F1BD78CE7E2984B6289C93A)
+	hashed subpkt 2 len 4 (sig created 2026-10-27)
+	data: [4095 bits]
+:signature packet: algo 1, keyid 9B79B45691DB4173
+	digest algo 8, begin of digest c6 d3
+	hashed subpkt 33 len 21 (issuer fpr v4 F2CFC4ABD0B99D837EEBB7D09B79B45691DB4173)
+	hashed subpkt 2 len 4 (sig created 2026-10-27)
+	data: [4096 bits]
+:signature packet: algo 1, keyid 57FF9BDBCC301009
+	digest algo 8, begin of digest 0e 1e
+	hashed subpkt 33 len 21 (issuer fpr v4 ED9BDF7AD6A55E232E84524257FF9BDBCC301009)
+	hashed subpkt 2 len 4 (sig created 2026-10-27)
+	data: [4095 bits]
+:signature packet: algo 1, keyid CE6EC49945C17EA6
+	digest algo 8, begin of digest b3 0f
+	hashed subpkt 33 len 21 (issuer fpr v4 A0083660F235A27000CD3C81CE6EC49945C17EA6)
+	hashed subpkt 2 len 4 (sig created 2026-10-27)
+	data: [4096 bits]

@@ -1,0 +1,61 @@
+# Does GnuPG accept a signature from an expired signing subkey?
+#
+# Made 2026-12-15 with gpg (GnuPG) 2.4.8, by expired-subkey-test.sh
+# next to this file, in a throwaway keyring with a throwaway key; no builder's
+# key signed anything.
+
+## 1. A key made 2020-01-01: RSA-4096 primary (certify only), RSA-2048 signing subkey expiring 2021-01-01
+pub  4096 bits  created 2020-01-01  expires never  usage cC
+sub  2048 bits  created 2020-01-02  expires 2021-01-01  usage s
+
+## 2. A signature made 2020-06-01, while the subkey was valid
+    :signature packet: algo 1, keyid F32A0FD5F2AF1086
+    	version 4, created 1591012800, md5len 0, sigclass 0x00
+    	digest algo 8, begin of digest b0 81
+
+## 3. Verified today: the status lines verify.py reads (fingerprints shortened)
+    [GNUPG:] NEWSIG
+    [GNUPG:] KEYEXPIRED 1609495200
+    [GNUPG:] KEY_CONSIDERED 390B6BEC... 0
+    [GNUPG:] KEYEXPIRED 1609495200
+    [GNUPG:] EXPKEYSIG F32A0FD5... Test Builder <test@example.invalid>
+    [GNUPG:] VALIDSIG 79B9AB94... 2020-06-01 1591012800 0 4 0 1 8 00 390B6BEC...
+    [GNUPG:] KEYEXPIRED 1609495200
+    [GNUPG:] KEY_CONSIDERED 390B6BEC... 0
+  and what a person sees:
+    gpg: Good signature from "Test Builder" [ultimate]
+    gpg: Note: This key has expired!
+
+## 4. A new signature with the expired subkey, today
+    refused: skipped "390B6BEC9BA34C69AF90ECD24EB72C28CBC62DF2": Unusable secret key
+
+So GnuPG reports EXPKEYSIG for a signature made by a subkey that was valid
+when it signed, with VALIDSIG and "Good signature"; it refuses only to make
+new signatures with that subkey. contrib/verify-binaries/verify.py counts
+EXPKEYSIG (and REVKEYSIG) as a good signature and logs a warning (lines
+185-193 and 395-396 at v32.1), toward its default of three good signatures.
+A forger who recovers an expired subkey's private key can therefore date a
+signature before the expiry, and it counts.
+
+## 5. The two builders' keys in guix.sigs (60f2aedd, 2026-12-13)
+### builder-keys/guggero.gpg
+    pub  RSA-4096  F4FC70F07310028424EFC20A8E4256593F177720  created 2018-05-02  expires 2034-04-28  valid  usage scESC
+    sub  RSA-4096  F3FDEEDE46A8A2EC139098ED5E50C90D766DB9FC  created 2018-05-02  expires 2034-04-28  valid  usage e
+    sub  RSA-4096  0B7507D8139F9DB3587053BA6376F16B3C9F08CC  created 2019-09-25  expires 2021-09-24  expired  usage e
+    sub  RSA-2048  6E01EEC9656903B0542B8F1003DB6322267C373B  created 2019-09-25  expires 2021-09-24  expired  usage s
+    sub  RSA-2048  2C7185B3E7454C06D76635694F50789ED785C6D4  created 2019-09-25  expires 2021-09-24  expired  usage a
+    sub  RSA-4096  A1A8B25E6185BB18DBAFA60D5F227E08FA339C20  created 2021-04-24  expires 2023-04-24  expired  usage -
+    sub  RSA-4096  973730D55793F2DEF00B60DA63B65BEF7899D597  created 2021-04-24  expires 2023-04-24  expired  usage -
+    sub  RSA-4096  C25F3295638298E3AFEBE70B48F5EB2E7E59AF8C  created 2021-04-24  expires 2023-04-24  expired  usage -
+    sub  RSA-4096  B14D3C5CA570F03C911E04A6F0A0ED07755FDBCF  created 2021-05-12  expires 2023-05-12  expired  usage -
+    sub  RSA-4096  E6DF8502529F86B491C65E1E988BB7626335E3FB  created 2021-05-12  expires 2023-05-12  expired  usage -
+    sub  RSA-4096  FDE04B7075113BFB085020B57BBD8D4D95DB9F03  created 2021-05-12  expires 2023-05-12  expired  usage -
+### builder-keys/benthecarman.gpg
+    pub  RSA-3072  0AD83877C1F0CD1EE9BD660AD7CC770B81FD22A8  created 2019-01-05  expires never  valid  usage scESC
+    sub  RSA-3072  1DECC0766F51B043631DBC10DA8AD98074B460CF  created 2019-01-05  expires never  valid  usage e
+
+Usage letters: c certify, s sign, e encrypt, a authenticate; capitals, on pub,
+sum up the key's usable subkeys; - is none. GnuPG checks a signature by any of these
+subkeys that has s; guggero's RSA-2048 signing subkey 03DB6322267C373B is the
+smallest. The release signatures were made with RSA-4096 and RSA-3072 keys
+(SHA256SUMS.asc.list-packets.txt).

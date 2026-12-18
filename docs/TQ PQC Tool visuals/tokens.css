@@ -1,0 +1,214 @@
+/* TQ PQC Tools — generated from tokens.json */
+:root, [data-theme="light"] {
+  --shell: #0e1b2e; /* App bar and side rail. Same navy as the website's shell; darker than ground in the dark theme so the frame still reads. */
+  --shell-raised: #16273f; /* Hover/active item inside the shell; the timeline rail ground. */
+  --on-shell: #e6edf5; /* Text and the white logo mark on shell and shell-raised. */
+  --on-shell-muted: #8fa6bf; /* Secondary text on shell (breadcrumb, entity name, version). */
+  --ground: #f5f7f9; /* Workspace ground behind panels (Cloud 50 / Navy 900). */
+  --panel: #ffffff; /* Panels, tables, cards: the reading surface. */
+  --panel-alt: #f0f3f6; /* Table zebra rows, hovered rows, table header ground. */
+  --line: #e4e8ed; /* Hairline: panel borders, row rules, dividers. */
+  --line-strong: #7d8da0; /* Control borders: inputs, quiet buttons, filter chips, checkboxes. 3:1 on panel and ground. */
+  --ink: #1a2e47; /* Headings, figures, primary text on panel, panel-alt and ground. */
+  --ink-2: #4a5b6e; /* Body and table cell text on panel, panel-alt and ground. */
+  --ink-muted: #5f6e7f; /* Captions, column headers, metadata, timestamps on panel, panel-alt and ground. */
+  --accent: #2a5f8f; /* Links, selected state, active tab underline, focus ring. Text use on panel, panel-alt and ground. */
+  --accent-fill: #2a5f8f; /* Primary button fill; one per view. */
+  --on-accent: #ffffff; /* Text on accent-fill. Dark theme uses Navy 900 on the lighter steel blue, as the website does. */
+  --focus-on-shell: #9cc0e0; /* Focus ring on controls inside shell and shell-raised. */
+  --accent-soft: #e6eef6; /* Selected row and selected chip ground. Never a data colour. */
+  --focus: #2a5f8f; /* 2px solid keyboard focus ring, offset 2px; at least 3:1 on panel, ground and shell-raised. */
+  --posture-unknown: #7c8a98; /* Fill and glyph for Not assessed (unparsed, proprietary, parameters missing). Dashed-ring glyph. Shown first and set apart: it is a coverage figure, not a verdict. */
+  --posture-unknown-soft: #eef1f4; /* Chip/row ground for Not assessed. */
+  --posture-unknown-ink: #4f5e6e; /* Label text for Not assessed, on its soft ground and on panel. */
+  --posture-disallowed: #74261d; /* Fill and glyph for Disallowed (NIST SP 800-131A: MD5, SHA-1 signatures, DES/3DES, RC4, RSA/DH < 2048, 112-bit symmetric after 2030). Filled square glyph. */
+  --posture-disallowed-soft: #f6e4e0; /* Chip/row ground for Disallowed. */
+  --posture-disallowed-ink: #74261d; /* Label text for Disallowed, on its soft ground and on panel. */
+  --posture-vulnerable: #c97c14; /* Fill and glyph for Quantum-vulnerable (RSA, DSA, DH, ECDH, ECDSA, EdDSA at any size — Shor; NIST IR 8547: deprecated after 2030, disallowed after 2035). Filled diamond glyph. */
+  --posture-vulnerable-soft: #faebd7; /* Chip/row ground for Quantum-vulnerable. */
+  --posture-vulnerable-ink: #8a4a06; /* Label text for Quantum-vulnerable, on its soft ground and on panel. */
+  --posture-hybrid: #17505e; /* Fill and glyph for Hybrid (X25519MLKEM768, composite ML-DSA signatures). Half-filled circle glyph. */
+  --posture-hybrid-soft: #dff0f3; /* Chip/row ground for Hybrid. */
+  --posture-hybrid-ink: #17505e; /* Label text for Hybrid, on its soft ground and on panel. */
+  --posture-safe: #5f9e3c; /* Fill and glyph for Quantum-safe (ML-KEM, ML-DSA, SLH-DSA, LMS/XMSS, AES-128/192/256, SHA-2, SHA-3 — NIST IR 8547 keeps all symmetric and hash standards approved). Filled circle glyph. */
+  --posture-safe-soft: #e6f0dc; /* Chip/row ground for Quantum-safe. */
+  --posture-safe-ink: #2f5a0c; /* Label text for Quantum-safe, on its soft ground and on panel. */
+  --policy: #4a5b6e; /* Outline and text of a policy flag (e.g. Below CNSA 2.0). Neutral on purpose: a policy gap is not a posture. */
+  --seq-1: #c9daeb; /* Sequential ramp step 1 (lowest non-zero). Zero is a `panel` cell with a `line` outline, never seq-1. */
+  --seq-2: #9bb9d9; /* Sequential ramp step 2. */
+  --seq-3: #769fcb; /* Sequential ramp step 3. */
+  --seq-4: #3e6fa2; /* Sequential ramp step 4. */
+  --seq-5: #294b6d; /* Sequential ramp step 5 (highest). */
+  --on-seq-dark: #ffffff; /* Numbers printed on seq-4 and seq-5 cells. */
+  --on-seq-light: #1a2e47; /* Numbers printed on seq-1 to seq-3 cells. */
+  --date-past: #c3d0de; /* Rule colour for a date already passed (an obligation in force or a milestone reached), on shell-raised. */
+  --date-next: #7ea8cc; /* Rule and date colour for the next upcoming date on the rail, whether an obligation or a roadmap milestone. Exactly one per rail, computed from the reference date. */
+  --date-future: #6e88a8; /* Rule colour for distant targets in the timeline rail; 3:1 on shell-raised. */
+  --error: #a32d2d; /* Form validation and failed-import messages only. Never a posture or chart colour. */
+}
+[data-theme="dark"] {
+  --shell: #060d16;
+  --shell-raised: #0e1b2e;
+  --on-shell: #e6edf5;
+  --on-shell-muted: #8fa6bf;
+  --ground: #0a1521;
+  --panel: #0e1b2e;
+  --panel-alt: #13233a;
+  --line: #1f3350;
+  --line-strong: #557599;
+  --ink: #e6edf5;
+  --ink-2: #a8bcd1;
+  --ink-muted: #8fa6bf;
+  --accent: #7ea8cc;
+  --accent-fill: #5b8db8;
+  --on-accent: #0a1521;
+  --focus-on-shell: #9cc0e0;
+  --accent-soft: #182e4a;
+  --focus: #9cc0e0;
+  --posture-unknown: #6b7c8f;
+  --posture-unknown-soft: #1e2b3d;
+  --posture-unknown-ink: #b9c6d3;
+  --posture-disallowed: #f2a59a;
+  --posture-disallowed-soft: #3a1f22;
+  --posture-disallowed-ink: #f2a59a;
+  --posture-vulnerable: #b06a10;
+  --posture-vulnerable-soft: #3a2a17;
+  --posture-vulnerable-ink: #f2be7e;
+  --posture-hybrid: #8fd6e3;
+  --posture-hybrid-soft: #153640;
+  --posture-hybrid-ink: #8fd6e3;
+  --posture-safe: #4e8a2e;
+  --posture-safe-soft: #1e3318;
+  --posture-safe-ink: #b3da91;
+  --policy: #a8bcd1;
+  --seq-1: #213951;
+  --seq-2: #2c4c6c;
+  --seq-3: #3d6794;
+  --seq-4: #6f99c4;
+  --seq-5: #b2c8df;
+  --on-seq-dark: #0a1521;
+  --on-seq-light: #e6edf5;
+  --date-past: #c3d0de;
+  --date-next: #7ea8cc;
+  --date-future: #6e88a8;
+  --error: #f09a9a;
+}
+:root {
+  --space-1: 4px; /* Glyph-to-label gap, chip inner padding (vertical). */
+  --space-2: 8px; /* Chip horizontal padding, gap between chips, table cell horizontal padding. */
+  --space-3: 12px; /* Control padding, gap inside a KPI block. */
+  --space-4: 16px; /* Panel padding, gap between panels. */
+  --space-5: 24px; /* Workspace gutter, gap between panel groups. */
+  --space-6: 32px; /* Report section spacing, cover insets. */
+  --space-7: 48px; /* Report page margins, empty-state padding. */
+  --radius-0: 0px; /* Posture bar ends, timeline rail rules, table cells, any single-sided border. */
+  --radius-xs: 2px; /* Algorithm tokens, posture chips, heat-grid cells. */
+  --radius-sm: 4px; /* Buttons, inputs, panels, popovers — the website's radius. */
+  --appbar-h: 48px; /* App bar height. */
+  --rail-h: 28px; /* Deadline rail height, under the app bar. */
+  --control-h: 32px; /* Buttons, inputs, segmented controls. */
+  --row-h: 32px; /* Default table row. */
+  --row-h-compact: 24px; /* Compact table row (density toggle). */
+  --posture-bar-h: 12px; /* Posture bar thickness in panels; 8px inline in table cells. */
+  --hairline: 1px; /* All rules and panel borders. */
+  --rule: 3px; /* Deadline rail and timeline segment rule, posture row marker. */
+  --font-serif: "Source Serif 4", Georgia, "Times New Roman", serif;
+  --font-sans: "Source Sans 3", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  --font-mono: "JetBrains Mono", "SF Mono", Menlo, Consolas, monospace;
+  --text-figure-xl: 600 40px/44px var(--font-serif); /* Headline KPI figure: assets found, share quantum-vulnerable. Tabular numerals. */
+  --text-figure-md: 600 24px/28px var(--font-serif); /* Secondary figures in a KPI row and timeline dates. */
+  --text-report-title: 600 28px/34px var(--font-serif); /* Title of an exported report or a tool's landing view. Sentence case. */
+  --text-tool-title: 500 18px/24px var(--font-serif); /* Tool name in the app bar, after the mark. */
+  --text-heading: 600 15px/20px var(--font-sans); /* Panel titles and section headings inside a tool. */
+  --text-body: 400 13px/20px var(--font-sans); /* Default UI and table text. */
+  --text-body-strong: 600 13px/20px var(--font-sans); /* Emphasis inside body; selected row primary cell. */
+  --text-report-body: 400 15px/24px var(--font-sans); /* Running prose in exported reports and the methodology drawer. Cap measure at 72ch. */
+  --text-small: 400 12px/16px var(--font-sans); /* Captions, footnotes, metadata, tooltips. */
+  --text-label: 600 11px/16px var(--font-sans); /* Column headers, eyebrow labels, legend titles. Uppercase via CSS, never typed in caps. */
+  --text-mono: 400 12px/18px var(--font-mono); /* Every cryptographic identifier: algorithm, curve, parameter set, OID, key size, cipher suite, bom-ref. */
+  --text-mono-sm: 400 11px/16px var(--font-mono); /* Evidence locations (path:line), hashes, versions. */
+}
+.figure-xl {
+  font-family: var(--font-serif);
+  font-size: 40px;
+  line-height: 44px;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+}
+.figure-md {
+  font-family: var(--font-serif);
+  font-size: 24px;
+  line-height: 28px;
+  font-weight: 600;
+  letter-spacing: 0;
+}
+.report-title {
+  font-family: var(--font-serif);
+  font-size: 28px;
+  line-height: 34px;
+  font-weight: 600;
+  letter-spacing: 0;
+}
+.tool-title {
+  font-family: var(--font-serif);
+  font-size: 18px;
+  line-height: 24px;
+  font-weight: 500;
+  letter-spacing: 0;
+}
+.heading {
+  font-family: var(--font-sans);
+  font-size: 15px;
+  line-height: 20px;
+  font-weight: 600;
+  letter-spacing: 0;
+}
+.body {
+  font-family: var(--font-sans);
+  font-size: 13px;
+  line-height: 20px;
+  font-weight: 400;
+  letter-spacing: 0;
+}
+.body-strong {
+  font-family: var(--font-sans);
+  font-size: 13px;
+  line-height: 20px;
+  font-weight: 600;
+  letter-spacing: 0;
+}
+.report-body {
+  font-family: var(--font-sans);
+  font-size: 15px;
+  line-height: 24px;
+  font-weight: 400;
+  letter-spacing: 0;
+}
+.small {
+  font-family: var(--font-sans);
+  font-size: 12px;
+  line-height: 16px;
+  font-weight: 400;
+  letter-spacing: 0;
+}
+.label {
+  font-family: var(--font-sans);
+  font-size: 11px;
+  line-height: 16px;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+}
+.mono {
+  font-family: var(--font-mono);
+  font-size: 12px;
+  line-height: 18px;
+  font-weight: 400;
+  letter-spacing: 0;
+}
+.mono-sm {
+  font-family: var(--font-mono);
+  font-size: 11px;
+  line-height: 16px;
+  font-weight: 400;
+  letter-spacing: 0;
+}

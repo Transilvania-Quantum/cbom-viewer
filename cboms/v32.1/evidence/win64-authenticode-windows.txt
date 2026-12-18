@@ -1,0 +1,65 @@
+# Windows' verification of the v32.1 Authenticode signatures
+# (made by win64-authenticode-windows.ps1, next to this file)
+#
+# Made 2026-12-15 on Microsoft Windows 11 Home 10.0.26300.0,
+# with Get-AuthenticodeSignature (Windows PowerShell 5.1.26100.10248), which checks
+# each signature against its file and the chain against Windows' trust store.
+# Files from the release folder, each checked against evidence/SHA256SUMS first;
+# the archives unpacked with 7-Zip (24.09).
+
+## Release files
+bitcoin-32.1-win64-setup.exe  d4cc64d500fa7713b5e2f3b9d46a215def3c4ed91aa46bf13e4de1a042bf9aa2  matches SHA256SUMS
+bitcoin-32.1-win64.zip  b5b0c2cd007d69e96880907c79f9ae19ae82728f95fc8c923b4a07dab795b45d  matches SHA256SUMS
+bitcoin-32.1-win64-unsigned.zip  4ed46c5791bff47d0dea55bb4034db63574a70211cb59c413cb0b58565c5063d  matches SHA256SUMS
+
+## The installer
+bitcoin-32.1-win64-setup.exe       Valid      signer: Bitcoin Core Code Signing LLC; timestamp: Sectigo Public Time Stamping Signer R37
+
+Signer chain (as Windows built it):
+  CN=Bitcoin Core Code Signing LLC, O=Bitcoin Core Code Signing LLC, L=Lewes, S=Delaware, C=US  key: RSA 4096 bits  signed with: sha256RSA  valid to: 2027-06-01
+  CN=DigiCert Trusted G4 Code Signing RSA4096 SHA384 2021 CA1, O="DigiCert, Inc.", C=US  key: RSA 4096 bits  signed with: sha384RSA  valid to: 2036-04-29
+  CN=DigiCert Trusted Root G4, OU=www.digicert.com, O=DigiCert Inc, C=US  key: RSA 4096 bits  signed with: sha384RSA  valid to: 2038-01-15
+Timestamp chain:
+  CN=Sectigo Public Time Stamping Signer R37, O=Sectigo Limited, S=Greater London, C=GB  key: RSA 4096 bits  signed with: sha384RSA  valid to: 2037-06-25
+  CN=Sectigo Public Time Stamping CA R41, O=Sectigo Limited, C=GB  key: RSA 4096 bits  signed with: sha384RSA  valid to: 2041-03-25
+  CN=Sectigo Public Time Stamping Root R46, O=Sectigo Limited, C=GB  key: RSA 4096 bits  signed with: sha384RSA  valid to: 2046-03-22
+
+## Executables in bitcoin-32.1-win64.zip
+bitcoin-32.1\bin\bitcoin.exe       Valid      signer: Bitcoin Core Code Signing LLC; timestamp: Sectigo Public Time Stamping Signer R37
+bitcoin-32.1\bin\bitcoin-cli.exe   Valid      signer: Bitcoin Core Code Signing LLC; timestamp: Sectigo Public Time Stamping Signer R37
+bitcoin-32.1\bin\bitcoind.exe      Valid      signer: Bitcoin Core Code Signing LLC; timestamp: Sectigo Public Time Stamping Signer R37
+bitcoin-32.1\bin\bitcoin-qt.exe    Valid      signer: Bitcoin Core Code Signing LLC; timestamp: Sectigo Public Time Stamping Signer R37
+bitcoin-32.1\bin\bitcoin-tx.exe    Valid      signer: Bitcoin Core Code Signing LLC; timestamp: Sectigo Public Time Stamping Signer R37
+bitcoin-32.1\bin\bitcoin-util.exe  Valid      signer: Bitcoin Core Code Signing LLC; timestamp: Sectigo Public Time Stamping Signer R37
+bitcoin-32.1\bin\bitcoin-wallet.exe Valid      signer: Bitcoin Core Code Signing LLC; timestamp: Sectigo Public Time Stamping Signer R37
+bitcoin-32.1\libexec\test_bitcoin.exe Valid      signer: Bitcoin Core Code Signing LLC; timestamp: Sectigo Public Time Stamping Signer R37
+
+## Files inside the installer (unpacked, not run)
+$PLUGINSDIR\nsDialogs.dll          NotSigned  signer: -; timestamp: -
+$PLUGINSDIR\StartMenu.dll          NotSigned  signer: -; timestamp: -
+$PLUGINSDIR\System.dll             NotSigned  signer: -; timestamp: -
+bitcoin.exe                        NotSigned  signer: -; timestamp: -
+bitcoin-qt.exe                     NotSigned  signer: -; timestamp: -
+daemon\bitcoin-cli.exe             NotSigned  signer: -; timestamp: -
+daemon\bitcoind.exe                NotSigned  signer: -; timestamp: -
+daemon\bitcoin-tx.exe              NotSigned  signer: -; timestamp: -
+daemon\bitcoin-wallet.exe          NotSigned  signer: -; timestamp: -
+daemon\test_bitcoin.exe            NotSigned  signer: -; timestamp: -
+
+## The installer's executables against bitcoin-32.1-win64-unsigned.zip's (SHA-256)
+bitcoin.exe          aa90fbb3c5c572ccf00a4ad78e12eb3cfcaf79efb418dac9e05e4e367003148d  identical to the unsigned zip's
+bitcoin-cli.exe      a0c7c661cbac0b6a1ab2a845b8137e6e84f3267c02043c3dfbc55be92e161799  identical to the unsigned zip's
+bitcoind.exe         148bc4e9ebf9903de00523758a8290791ffa0bc0b85fc99f072bd4df695a6929  identical to the unsigned zip's
+bitcoin-qt.exe       cab3585603ad80637ab0f93accb2de90cd9c193637794fb2800a11b0ddb6c760  identical to the unsigned zip's
+bitcoin-tx.exe       cfd94ac0a444843b1a5215591a7140330db765f70b52f21e23e61a676611383c  identical to the unsigned zip's
+bitcoin-wallet.exe   350a54e160983869748eaa26fe4df818b08c7f4e1f8fa57325855bcac873d731  identical to the unsigned zip's
+test_bitcoin.exe     67e26df3da7787e7178f46024884a8773c2db243fde89b53c5b1a115077388e6  identical to the unsigned zip's
+
+contrib/guix/libexec/codesign.sh signs the installer and the zip's executables only;
+the installer packs the unsigned builds. The $PLUGINSDIR DLLs are NSIS's own plugins,
+which the installer unpacks to a temporary folder while it runs.
+
+The chains above are the ones Windows built from its own store. The signature itself
+carries Sectigo Public Time Stamping Root R46 as cross-signed by USERTrust RSA
+Certification Authority (valid to 2038-01-18; win64-setup.authenticode.txt), for
+Windows installations without the self-signed R46; this one used the self-signed R46.

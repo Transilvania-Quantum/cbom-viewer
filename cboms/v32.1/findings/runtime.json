@@ -1,0 +1,1357 @@
+{
+ "surface": "runtime",
+ "commit": "f0de87f040621468b956f01f526a43a010310501",
+ "dirty": false,
+ "tools_version": "sha256:fbb878371acac016",
+ "tools": [
+  {
+   "name": "regtest",
+   "version": "v32.1.0"
+  }
+ ],
+ "runs": [
+  {
+   "host": "aarch64-linux-gnu",
+   "runner": "docker linux/arm64 (emulated)",
+   "image": "debian:trixie-slim@sha256:8aa5a7bf5a1955bddbe7d74fcdd0b91ab30e74362a8b73af672b0481b35b44a0",
+   "version": "v32.1.0",
+   "sha256_implementation": "arm_shani(1way;2way)",
+   "cpu_entropy": "none",
+   "wallet_iterations": [
+    58383
+   ]
+  },
+  {
+   "host": "arm-linux-gnueabihf",
+   "runner": "docker linux/arm/v7 (emulated)",
+   "image": "debian:trixie-slim@sha256:8aa5a7bf5a1955bddbe7d74fcdd0b91ab30e74362a8b73af672b0481b35b44a0",
+   "version": "v32.1.0",
+   "sha256_implementation": "standard",
+   "cpu_entropy": "none",
+   "wallet_iterations": [
+    25000
+   ]
+  },
+  {
+   "host": "riscv64-linux-gnu",
+   "runner": "docker linux/riscv64 (emulated)",
+   "image": "debian:trixie-slim@sha256:8aa5a7bf5a1955bddbe7d74fcdd0b91ab30e74362a8b73af672b0481b35b44a0",
+   "version": "v32.1.0",
+   "sha256_implementation": "standard",
+   "cpu_entropy": "none",
+   "wallet_iterations": [
+    25000
+   ]
+  },
+  {
+   "host": "x86_64-linux-gnu",
+   "runner": "docker linux/amd64",
+   "image": "debian:trixie-slim@sha256:8aa5a7bf5a1955bddbe7d74fcdd0b91ab30e74362a8b73af672b0481b35b44a0",
+   "version": "v32.1.0",
+   "sha256_implementation": "x86_shani(1way;2way)",
+   "cpu_entropy": "RdSeed and RdRand",
+   "wallet_iterations": [
+    114334
+   ]
+  },
+  {
+   "host": "x86_64-w64-mingw32",
+   "runner": "native Windows 11",
+   "image": null,
+   "version": "v32.1.0",
+   "sha256_implementation": "x86_shani(1way;2way)",
+   "cpu_entropy": "RdSeed and RdRand",
+   "wallet_iterations": [
+    180968
+   ]
+  }
+ ],
+ "skipped": [
+  {
+   "host": "arm64-apple-darwin",
+   "why": "no macOS host"
+  },
+  {
+   "host": "powerpc64-linux-gnu",
+   "why": "no emulator for big-endian POWER here"
+  },
+  {
+   "host": "x86_64-apple-darwin",
+   "why": "no macOS host"
+  }
+ ],
+ "findings": [
+  {
+   "rule": "rt-block-filter",
+   "kind": "precise",
+   "category": "non-consensus-hashing",
+   "path": "bitcoin-32.1-aarch64-linux-gnu.tar.gz/bitcoin-32.1/bin/bitcoind",
+   "line": null,
+   "params": {
+    "host": "aarch64-linux-gnu",
+    "type": "basic",
+    "present": "true"
+   }
+  },
+  {
+   "rule": "rt-default-address",
+   "kind": "precise",
+   "category": "key-management",
+   "path": "bitcoin-32.1-aarch64-linux-gnu.tar.gz/bitcoin-32.1/bin/bitcoind",
+   "line": null,
+   "params": {
+    "host": "aarch64-linux-gnu",
+    "output": "p2wpkh"
+   }
+  },
+  {
+   "rule": "rt-hardware-rng",
+   "kind": "precise",
+   "category": "randomness",
+   "path": "bitcoin-32.1-aarch64-linux-gnu.tar.gz/bitcoin-32.1/bin/bitcoind",
+   "line": null,
+   "params": {
+    "host": "aarch64-linux-gnu",
+    "source": "none"
+   }
+  },
+  {
+   "rule": "rt-message-signature",
+   "kind": "precise",
+   "category": "signing",
+   "path": "bitcoin-32.1-aarch64-linux-gnu.tar.gz/bitcoin-32.1/bin/bitcoind",
+   "line": null,
+   "params": {
+    "host": "aarch64-linux-gnu",
+    "scheme": "ECDSA (compact, recoverable)",
+    "signature_bytes": "65",
+    "verified": "true"
+   }
+  },
+  {
+   "rule": "rt-musig2-descriptor",
+   "kind": "precise",
+   "category": "signing",
+   "path": "bitcoin-32.1-aarch64-linux-gnu.tar.gz/bitcoin-32.1/bin/bitcoind",
+   "line": null,
+   "params": {
+    "host": "aarch64-linux-gnu",
+    "accepted": "yes"
+   }
+  },
+  {
+   "rule": "rt-p2p-service",
+   "kind": "precise",
+   "category": "p2p-transport",
+   "path": "bitcoin-32.1-aarch64-linux-gnu.tar.gz/bitcoin-32.1/bin/bitcoind",
+   "line": null,
+   "params": {
+    "host": "aarch64-linux-gnu",
+    "p2p_v2": "true"
+   }
+  },
+  {
+   "rule": "rt-p2p-transport",
+   "kind": "precise",
+   "category": "p2p-transport",
+   "path": "bitcoin-32.1-aarch64-linux-gnu.tar.gz/bitcoin-32.1/bin/bitcoind",
+   "line": null,
+   "params": {
+    "host": "aarch64-linux-gnu",
+    "transport": "v1",
+    "session_id_bytes": "0",
+    "v2_offered": "false"
+   }
+  },
+  {
+   "rule": "rt-p2p-transport",
+   "kind": "precise",
+   "category": "p2p-transport",
+   "path": "bitcoin-32.1-aarch64-linux-gnu.tar.gz/bitcoin-32.1/bin/bitcoind",
+   "line": null,
+   "params": {
+    "host": "aarch64-linux-gnu",
+    "transport": "v2",
+    "session_id_bytes": "32",
+    "v2_offered": "true"
+   }
+  },
+  {
+   "rule": "rt-psbt",
+   "kind": "precise",
+   "category": "signing",
+   "path": "bitcoin-32.1-aarch64-linux-gnu.tar.gz/bitcoin-32.1/bin/bitcoind",
+   "line": null,
+   "params": {
+    "host": "aarch64-linux-gnu",
+    "version": "2",
+    "inputs_with_keys": "1",
+    "outputs_with_keys": "2"
+   }
+  },
+  {
+   "rule": "rt-rpc-cookie",
+   "kind": "precise",
+   "category": "password-storage",
+   "path": "bitcoin-32.1-aarch64-linux-gnu.tar.gz/bitcoin-32.1/bin/bitcoind",
+   "line": null,
+   "params": {
+    "host": "aarch64-linux-gnu",
+    "user": "__cookie__",
+    "secret_bytes": "32"
+   }
+  },
+  {
+   "rule": "rt-rpcauth",
+   "kind": "precise",
+   "category": "password-storage",
+   "path": "bitcoin-32.1-aarch64-linux-gnu.tar.gz/bitcoin-32.1/bin/bitcoind",
+   "line": null,
+   "params": {
+    "host": "aarch64-linux-gnu",
+    "mac": "HMAC-SHA256",
+    "salt_hex_chars": "32",
+    "accepted": "yes",
+    "wrong_password": "refused"
+   }
+  },
+  {
+   "rule": "rt-sha256-implementation",
+   "kind": "precise",
+   "category": "consensus-hashing",
+   "path": "bitcoin-32.1-aarch64-linux-gnu.tar.gz/bitcoin-32.1/bin/bitcoind",
+   "line": null,
+   "params": {
+    "host": "aarch64-linux-gnu",
+    "impl": "arm_shani(1way;2way)"
+   }
+  },
+  {
+   "rule": "rt-spend-verified",
+   "kind": "precise",
+   "category": "consensus-signatures",
+   "path": "bitcoin-32.1-aarch64-linux-gnu.tar.gz/bitcoin-32.1/bin/bitcoind",
+   "line": null,
+   "params": {
+    "host": "aarch64-linux-gnu",
+    "output": "p2tr (key path)",
+    "scheme": "BIP340 Schnorr",
+    "by_peer": "yes"
+   }
+  },
+  {
+   "rule": "rt-spend-verified",
+   "kind": "precise",
+   "category": "consensus-signatures",
+   "path": "bitcoin-32.1-aarch64-linux-gnu.tar.gz/bitcoin-32.1/bin/bitcoind",
+   "line": null,
+   "params": {
+    "host": "aarch64-linux-gnu",
+    "output": "p2wpkh",
+    "scheme": "ECDSA (DER)",
+    "by_peer": "yes"
+   }
+  },
+  {
+   "rule": "rt-transaction-signature",
+   "kind": "precise",
+   "category": "signing",
+   "path": "bitcoin-32.1-aarch64-linux-gnu.tar.gz/bitcoin-32.1/bin/bitcoind",
+   "line": null,
+   "params": {
+    "host": "aarch64-linux-gnu",
+    "output": "p2tr (key path)",
+    "scheme": "BIP340 Schnorr",
+    "signature_bytes": "64"
+   }
+  },
+  {
+   "rule": "rt-transaction-signature",
+   "kind": "precise",
+   "category": "signing",
+   "path": "bitcoin-32.1-aarch64-linux-gnu.tar.gz/bitcoin-32.1/bin/bitcoind",
+   "line": null,
+   "params": {
+    "host": "aarch64-linux-gnu",
+    "output": "p2wpkh",
+    "scheme": "ECDSA (DER)",
+    "signature_bytes": "71",
+    "pubkey_bytes": "33"
+   }
+  },
+  {
+   "rule": "rt-utxo-set-hash",
+   "kind": "precise",
+   "category": "consensus-hashing",
+   "path": "bitcoin-32.1-aarch64-linux-gnu.tar.gz/bitcoin-32.1/bin/bitcoind",
+   "line": null,
+   "params": {
+    "host": "aarch64-linux-gnu",
+    "hash_type": "hash_serialized_3",
+    "present": "true"
+   }
+  },
+  {
+   "rule": "rt-utxo-set-hash",
+   "kind": "precise",
+   "category": "consensus-hashing",
+   "path": "bitcoin-32.1-aarch64-linux-gnu.tar.gz/bitcoin-32.1/bin/bitcoind",
+   "line": null,
+   "params": {
+    "host": "aarch64-linux-gnu",
+    "hash_type": "muhash",
+    "present": "true"
+   }
+  },
+  {
+   "rule": "rt-wallet-encryption",
+   "kind": "precise",
+   "category": "wallet-encryption",
+   "path": "bitcoin-32.1-aarch64-linux-gnu.tar.gz/bitcoin-32.1/bin/bitcoind",
+   "line": null,
+   "params": {
+    "host": "aarch64-linux-gnu",
+    "derivation": "SHA-512 rounds (EVP_BytesToKey)",
+    "iterations": "calibrated to ~100 ms, at least 25000",
+    "salt_bytes": "8",
+    "crypted_key_bytes": "48",
+    "unlock": "yes",
+    "wrong_passphrase": "refused"
+   }
+  },
+  {
+   "rule": "rt-wallet-key-records",
+   "kind": "precise",
+   "category": "wallet-encryption",
+   "path": "bitcoin-32.1-aarch64-linux-gnu.tar.gz/bitcoin-32.1/bin/bitcoind",
+   "line": null,
+   "params": {
+    "host": "aarch64-linux-gnu",
+    "encrypted": "16",
+    "plaintext": "0"
+   }
+  },
+  {
+   "rule": "rt-block-filter",
+   "kind": "precise",
+   "category": "non-consensus-hashing",
+   "path": "bitcoin-32.1-arm-linux-gnueabihf.tar.gz/bitcoin-32.1/bin/bitcoind",
+   "line": null,
+   "params": {
+    "host": "arm-linux-gnueabihf",
+    "type": "basic",
+    "present": "true"
+   }
+  },
+  {
+   "rule": "rt-default-address",
+   "kind": "precise",
+   "category": "key-management",
+   "path": "bitcoin-32.1-arm-linux-gnueabihf.tar.gz/bitcoin-32.1/bin/bitcoind",
+   "line": null,
+   "params": {
+    "host": "arm-linux-gnueabihf",
+    "output": "p2wpkh"
+   }
+  },
+  {
+   "rule": "rt-hardware-rng",
+   "kind": "precise",
+   "category": "randomness",
+   "path": "bitcoin-32.1-arm-linux-gnueabihf.tar.gz/bitcoin-32.1/bin/bitcoind",
+   "line": null,
+   "params": {
+    "host": "arm-linux-gnueabihf",
+    "source": "none"
+   }
+  },
+  {
+   "rule": "rt-message-signature",
+   "kind": "precise",
+   "category": "signing",
+   "path": "bitcoin-32.1-arm-linux-gnueabihf.tar.gz/bitcoin-32.1/bin/bitcoind",
+   "line": null,
+   "params": {
+    "host": "arm-linux-gnueabihf",
+    "scheme": "ECDSA (compact, recoverable)",
+    "signature_bytes": "65",
+    "verified": "true"
+   }
+  },
+  {
+   "rule": "rt-musig2-descriptor",
+   "kind": "precise",
+   "category": "signing",
+   "path": "bitcoin-32.1-arm-linux-gnueabihf.tar.gz/bitcoin-32.1/bin/bitcoind",
+   "line": null,
+   "params": {
+    "host": "arm-linux-gnueabihf",
+    "accepted": "yes"
+   }
+  },
+  {
+   "rule": "rt-p2p-service",
+   "kind": "precise",
+   "category": "p2p-transport",
+   "path": "bitcoin-32.1-arm-linux-gnueabihf.tar.gz/bitcoin-32.1/bin/bitcoind",
+   "line": null,
+   "params": {
+    "host": "arm-linux-gnueabihf",
+    "p2p_v2": "true"
+   }
+  },
+  {
+   "rule": "rt-p2p-transport",
+   "kind": "precise",
+   "category": "p2p-transport",
+   "path": "bitcoin-32.1-arm-linux-gnueabihf.tar.gz/bitcoin-32.1/bin/bitcoind",
+   "line": null,
+   "params": {
+    "host": "arm-linux-gnueabihf",
+    "transport": "v1",
+    "session_id_bytes": "0",
+    "v2_offered": "false"
+   }
+  },
+  {
+   "rule": "rt-p2p-transport",
+   "kind": "precise",
+   "category": "p2p-transport",
+   "path": "bitcoin-32.1-arm-linux-gnueabihf.tar.gz/bitcoin-32.1/bin/bitcoind",
+   "line": null,
+   "params": {
+    "host": "arm-linux-gnueabihf",
+    "transport": "v2",
+    "session_id_bytes": "32",
+    "v2_offered": "true"
+   }
+  },
+  {
+   "rule": "rt-psbt",
+   "kind": "precise",
+   "category": "signing",
+   "path": "bitcoin-32.1-arm-linux-gnueabihf.tar.gz/bitcoin-32.1/bin/bitcoind",
+   "line": null,
+   "params": {
+    "host": "arm-linux-gnueabihf",
+    "version": "2",
+    "inputs_with_keys": "1",
+    "outputs_with_keys": "2"
+   }
+  },
+  {
+   "rule": "rt-rpc-cookie",
+   "kind": "precise",
+   "category": "password-storage",
+   "path": "bitcoin-32.1-arm-linux-gnueabihf.tar.gz/bitcoin-32.1/bin/bitcoind",
+   "line": null,
+   "params": {
+    "host": "arm-linux-gnueabihf",
+    "user": "__cookie__",
+    "secret_bytes": "32"
+   }
+  },
+  {
+   "rule": "rt-rpcauth",
+   "kind": "precise",
+   "category": "password-storage",
+   "path": "bitcoin-32.1-arm-linux-gnueabihf.tar.gz/bitcoin-32.1/bin/bitcoind",
+   "line": null,
+   "params": {
+    "host": "arm-linux-gnueabihf",
+    "mac": "HMAC-SHA256",
+    "salt_hex_chars": "32",
+    "accepted": "yes",
+    "wrong_password": "refused"
+   }
+  },
+  {
+   "rule": "rt-sha256-implementation",
+   "kind": "precise",
+   "category": "consensus-hashing",
+   "path": "bitcoin-32.1-arm-linux-gnueabihf.tar.gz/bitcoin-32.1/bin/bitcoind",
+   "line": null,
+   "params": {
+    "host": "arm-linux-gnueabihf",
+    "impl": "standard"
+   }
+  },
+  {
+   "rule": "rt-spend-verified",
+   "kind": "precise",
+   "category": "consensus-signatures",
+   "path": "bitcoin-32.1-arm-linux-gnueabihf.tar.gz/bitcoin-32.1/bin/bitcoind",
+   "line": null,
+   "params": {
+    "host": "arm-linux-gnueabihf",
+    "output": "p2tr (key path)",
+    "scheme": "BIP340 Schnorr",
+    "by_peer": "yes"
+   }
+  },
+  {
+   "rule": "rt-spend-verified",
+   "kind": "precise",
+   "category": "consensus-signatures",
+   "path": "bitcoin-32.1-arm-linux-gnueabihf.tar.gz/bitcoin-32.1/bin/bitcoind",
+   "line": null,
+   "params": {
+    "host": "arm-linux-gnueabihf",
+    "output": "p2wpkh",
+    "scheme": "ECDSA (DER)",
+    "by_peer": "yes"
+   }
+  },
+  {
+   "rule": "rt-transaction-signature",
+   "kind": "precise",
+   "category": "signing",
+   "path": "bitcoin-32.1-arm-linux-gnueabihf.tar.gz/bitcoin-32.1/bin/bitcoind",
+   "line": null,
+   "params": {
+    "host": "arm-linux-gnueabihf",
+    "output": "p2tr (key path)",
+    "scheme": "BIP340 Schnorr",
+    "signature_bytes": "64"
+   }
+  },
+  {
+   "rule": "rt-transaction-signature",
+   "kind": "precise",
+   "category": "signing",
+   "path": "bitcoin-32.1-arm-linux-gnueabihf.tar.gz/bitcoin-32.1/bin/bitcoind",
+   "line": null,
+   "params": {
+    "host": "arm-linux-gnueabihf",
+    "output": "p2wpkh",
+    "scheme": "ECDSA (DER)",
+    "signature_bytes": "71",
+    "pubkey_bytes": "33"
+   }
+  },
+  {
+   "rule": "rt-utxo-set-hash",
+   "kind": "precise",
+   "category": "consensus-hashing",
+   "path": "bitcoin-32.1-arm-linux-gnueabihf.tar.gz/bitcoin-32.1/bin/bitcoind",
+   "line": null,
+   "params": {
+    "host": "arm-linux-gnueabihf",
+    "hash_type": "hash_serialized_3",
+    "present": "true"
+   }
+  },
+  {
+   "rule": "rt-utxo-set-hash",
+   "kind": "precise",
+   "category": "consensus-hashing",
+   "path": "bitcoin-32.1-arm-linux-gnueabihf.tar.gz/bitcoin-32.1/bin/bitcoind",
+   "line": null,
+   "params": {
+    "host": "arm-linux-gnueabihf",
+    "hash_type": "muhash",
+    "present": "true"
+   }
+  },
+  {
+   "rule": "rt-wallet-encryption",
+   "kind": "precise",
+   "category": "wallet-encryption",
+   "path": "bitcoin-32.1-arm-linux-gnueabihf.tar.gz/bitcoin-32.1/bin/bitcoind",
+   "line": null,
+   "params": {
+    "host": "arm-linux-gnueabihf",
+    "derivation": "SHA-512 rounds (EVP_BytesToKey)",
+    "iterations": "calibrated to ~100 ms, at least 25000",
+    "salt_bytes": "8",
+    "crypted_key_bytes": "48",
+    "unlock": "yes",
+    "wrong_passphrase": "refused"
+   }
+  },
+  {
+   "rule": "rt-wallet-key-records",
+   "kind": "precise",
+   "category": "wallet-encryption",
+   "path": "bitcoin-32.1-arm-linux-gnueabihf.tar.gz/bitcoin-32.1/bin/bitcoind",
+   "line": null,
+   "params": {
+    "host": "arm-linux-gnueabihf",
+    "encrypted": "16",
+    "plaintext": "0"
+   }
+  },
+  {
+   "rule": "rt-block-filter",
+   "kind": "precise",
+   "category": "non-consensus-hashing",
+   "path": "bitcoin-32.1-riscv64-linux-gnu.tar.gz/bitcoin-32.1/bin/bitcoind",
+   "line": null,
+   "params": {
+    "host": "riscv64-linux-gnu",
+    "type": "basic",
+    "present": "true"
+   }
+  },
+  {
+   "rule": "rt-default-address",
+   "kind": "precise",
+   "category": "key-management",
+   "path": "bitcoin-32.1-riscv64-linux-gnu.tar.gz/bitcoin-32.1/bin/bitcoind",
+   "line": null,
+   "params": {
+    "host": "riscv64-linux-gnu",
+    "output": "p2wpkh"
+   }
+  },
+  {
+   "rule": "rt-hardware-rng",
+   "kind": "precise",
+   "category": "randomness",
+   "path": "bitcoin-32.1-riscv64-linux-gnu.tar.gz/bitcoin-32.1/bin/bitcoind",
+   "line": null,
+   "params": {
+    "host": "riscv64-linux-gnu",
+    "source": "none"
+   }
+  },
+  {
+   "rule": "rt-message-signature",
+   "kind": "precise",
+   "category": "signing",
+   "path": "bitcoin-32.1-riscv64-linux-gnu.tar.gz/bitcoin-32.1/bin/bitcoind",
+   "line": null,
+   "params": {
+    "host": "riscv64-linux-gnu",
+    "scheme": "ECDSA (compact, recoverable)",
+    "signature_bytes": "65",
+    "verified": "true"
+   }
+  },
+  {
+   "rule": "rt-musig2-descriptor",
+   "kind": "precise",
+   "category": "signing",
+   "path": "bitcoin-32.1-riscv64-linux-gnu.tar.gz/bitcoin-32.1/bin/bitcoind",
+   "line": null,
+   "params": {
+    "host": "riscv64-linux-gnu",
+    "accepted": "yes"
+   }
+  },
+  {
+   "rule": "rt-p2p-service",
+   "kind": "precise",
+   "category": "p2p-transport",
+   "path": "bitcoin-32.1-riscv64-linux-gnu.tar.gz/bitcoin-32.1/bin/bitcoind",
+   "line": null,
+   "params": {
+    "host": "riscv64-linux-gnu",
+    "p2p_v2": "true"
+   }
+  },
+  {
+   "rule": "rt-p2p-transport",
+   "kind": "precise",
+   "category": "p2p-transport",
+   "path": "bitcoin-32.1-riscv64-linux-gnu.tar.gz/bitcoin-32.1/bin/bitcoind",
+   "line": null,
+   "params": {
+    "host": "riscv64-linux-gnu",
+    "transport": "v1",
+    "session_id_bytes": "0",
+    "v2_offered": "false"
+   }
+  },
+  {
+   "rule": "rt-p2p-transport",
+   "kind": "precise",
+   "category": "p2p-transport",
+   "path": "bitcoin-32.1-riscv64-linux-gnu.tar.gz/bitcoin-32.1/bin/bitcoind",
+   "line": null,
+   "params": {
+    "host": "riscv64-linux-gnu",
+    "transport": "v2",
+    "session_id_bytes": "32",
+    "v2_offered": "true"
+   }
+  },
+  {
+   "rule": "rt-psbt",
+   "kind": "precise",
+   "category": "signing",
+   "path": "bitcoin-32.1-riscv64-linux-gnu.tar.gz/bitcoin-32.1/bin/bitcoind",
+   "line": null,
+   "params": {
+    "host": "riscv64-linux-gnu",
+    "version": "2",
+    "inputs_with_keys": "1",
+    "outputs_with_keys": "2"
+   }
+  },
+  {
+   "rule": "rt-rpc-cookie",
+   "kind": "precise",
+   "category": "password-storage",
+   "path": "bitcoin-32.1-riscv64-linux-gnu.tar.gz/bitcoin-32.1/bin/bitcoind",
+   "line": null,
+   "params": {
+    "host": "riscv64-linux-gnu",
+    "user": "__cookie__",
+    "secret_bytes": "32"
+   }
+  },
+  {
+   "rule": "rt-rpcauth",
+   "kind": "precise",
+   "category": "password-storage",
+   "path": "bitcoin-32.1-riscv64-linux-gnu.tar.gz/bitcoin-32.1/bin/bitcoind",
+   "line": null,
+   "params": {
+    "host": "riscv64-linux-gnu",
+    "mac": "HMAC-SHA256",
+    "salt_hex_chars": "32",
+    "accepted": "yes",
+    "wrong_password": "refused"
+   }
+  },
+  {
+   "rule": "rt-sha256-implementation",
+   "kind": "precise",
+   "category": "consensus-hashing",
+   "path": "bitcoin-32.1-riscv64-linux-gnu.tar.gz/bitcoin-32.1/bin/bitcoind",
+   "line": null,
+   "params": {
+    "host": "riscv64-linux-gnu",
+    "impl": "standard"
+   }
+  },
+  {
+   "rule": "rt-spend-verified",
+   "kind": "precise",
+   "category": "consensus-signatures",
+   "path": "bitcoin-32.1-riscv64-linux-gnu.tar.gz/bitcoin-32.1/bin/bitcoind",
+   "line": null,
+   "params": {
+    "host": "riscv64-linux-gnu",
+    "output": "p2tr (key path)",
+    "scheme": "BIP340 Schnorr",
+    "by_peer": "yes"
+   }
+  },
+  {
+   "rule": "rt-spend-verified",
+   "kind": "precise",
+   "category": "consensus-signatures",
+   "path": "bitcoin-32.1-riscv64-linux-gnu.tar.gz/bitcoin-32.1/bin/bitcoind",
+   "line": null,
+   "params": {
+    "host": "riscv64-linux-gnu",
+    "output": "p2wpkh",
+    "scheme": "ECDSA (DER)",
+    "by_peer": "yes"
+   }
+  },
+  {
+   "rule": "rt-transaction-signature",
+   "kind": "precise",
+   "category": "signing",
+   "path": "bitcoin-32.1-riscv64-linux-gnu.tar.gz/bitcoin-32.1/bin/bitcoind",
+   "line": null,
+   "params": {
+    "host": "riscv64-linux-gnu",
+    "output": "p2tr (key path)",
+    "scheme": "BIP340 Schnorr",
+    "signature_bytes": "64"
+   }
+  },
+  {
+   "rule": "rt-transaction-signature",
+   "kind": "precise",
+   "category": "signing",
+   "path": "bitcoin-32.1-riscv64-linux-gnu.tar.gz/bitcoin-32.1/bin/bitcoind",
+   "line": null,
+   "params": {
+    "host": "riscv64-linux-gnu",
+    "output": "p2wpkh",
+    "scheme": "ECDSA (DER)",
+    "signature_bytes": "71",
+    "pubkey_bytes": "33"
+   }
+  },
+  {
+   "rule": "rt-utxo-set-hash",
+   "kind": "precise",
+   "category": "consensus-hashing",
+   "path": "bitcoin-32.1-riscv64-linux-gnu.tar.gz/bitcoin-32.1/bin/bitcoind",
+   "line": null,
+   "params": {
+    "host": "riscv64-linux-gnu",
+    "hash_type": "hash_serialized_3",
+    "present": "true"
+   }
+  },
+  {
+   "rule": "rt-utxo-set-hash",
+   "kind": "precise",
+   "category": "consensus-hashing",
+   "path": "bitcoin-32.1-riscv64-linux-gnu.tar.gz/bitcoin-32.1/bin/bitcoind",
+   "line": null,
+   "params": {
+    "host": "riscv64-linux-gnu",
+    "hash_type": "muhash",
+    "present": "true"
+   }
+  },
+  {
+   "rule": "rt-wallet-encryption",
+   "kind": "precise",
+   "category": "wallet-encryption",
+   "path": "bitcoin-32.1-riscv64-linux-gnu.tar.gz/bitcoin-32.1/bin/bitcoind",
+   "line": null,
+   "params": {
+    "host": "riscv64-linux-gnu",
+    "derivation": "SHA-512 rounds (EVP_BytesToKey)",
+    "iterations": "calibrated to ~100 ms, at least 25000",
+    "salt_bytes": "8",
+    "crypted_key_bytes": "48",
+    "unlock": "yes",
+    "wrong_passphrase": "refused"
+   }
+  },
+  {
+   "rule": "rt-wallet-key-records",
+   "kind": "precise",
+   "category": "wallet-encryption",
+   "path": "bitcoin-32.1-riscv64-linux-gnu.tar.gz/bitcoin-32.1/bin/bitcoind",
+   "line": null,
+   "params": {
+    "host": "riscv64-linux-gnu",
+    "encrypted": "16",
+    "plaintext": "0"
+   }
+  },
+  {
+   "rule": "rt-block-filter",
+   "kind": "precise",
+   "category": "non-consensus-hashing",
+   "path": "bitcoin-32.1-x86_64-linux-gnu.tar.gz/bitcoin-32.1/bin/bitcoind",
+   "line": null,
+   "params": {
+    "host": "x86_64-linux-gnu",
+    "type": "basic",
+    "present": "true"
+   }
+  },
+  {
+   "rule": "rt-default-address",
+   "kind": "precise",
+   "category": "key-management",
+   "path": "bitcoin-32.1-x86_64-linux-gnu.tar.gz/bitcoin-32.1/bin/bitcoind",
+   "line": null,
+   "params": {
+    "host": "x86_64-linux-gnu",
+    "output": "p2wpkh"
+   }
+  },
+  {
+   "rule": "rt-hardware-rng",
+   "kind": "precise",
+   "category": "randomness",
+   "path": "bitcoin-32.1-x86_64-linux-gnu.tar.gz/bitcoin-32.1/bin/bitcoind",
+   "line": null,
+   "params": {
+    "host": "x86_64-linux-gnu",
+    "source": "RdRand"
+   }
+  },
+  {
+   "rule": "rt-hardware-rng",
+   "kind": "precise",
+   "category": "randomness",
+   "path": "bitcoin-32.1-x86_64-linux-gnu.tar.gz/bitcoin-32.1/bin/bitcoind",
+   "line": null,
+   "params": {
+    "host": "x86_64-linux-gnu",
+    "source": "RdSeed"
+   }
+  },
+  {
+   "rule": "rt-message-signature",
+   "kind": "precise",
+   "category": "signing",
+   "path": "bitcoin-32.1-x86_64-linux-gnu.tar.gz/bitcoin-32.1/bin/bitcoind",
+   "line": null,
+   "params": {
+    "host": "x86_64-linux-gnu",
+    "scheme": "ECDSA (compact, recoverable)",
+    "signature_bytes": "65",
+    "verified": "true"
+   }
+  },
+  {
+   "rule": "rt-musig2-descriptor",
+   "kind": "precise",
+   "category": "signing",
+   "path": "bitcoin-32.1-x86_64-linux-gnu.tar.gz/bitcoin-32.1/bin/bitcoind",
+   "line": null,
+   "params": {
+    "host": "x86_64-linux-gnu",
+    "accepted": "yes"
+   }
+  },
+  {
+   "rule": "rt-p2p-service",
+   "kind": "precise",
+   "category": "p2p-transport",
+   "path": "bitcoin-32.1-x86_64-linux-gnu.tar.gz/bitcoin-32.1/bin/bitcoind",
+   "line": null,
+   "params": {
+    "host": "x86_64-linux-gnu",
+    "p2p_v2": "true"
+   }
+  },
+  {
+   "rule": "rt-p2p-transport",
+   "kind": "precise",
+   "category": "p2p-transport",
+   "path": "bitcoin-32.1-x86_64-linux-gnu.tar.gz/bitcoin-32.1/bin/bitcoind",
+   "line": null,
+   "params": {
+    "host": "x86_64-linux-gnu",
+    "transport": "v1",
+    "session_id_bytes": "0",
+    "v2_offered": "false"
+   }
+  },
+  {
+   "rule": "rt-p2p-transport",
+   "kind": "precise",
+   "category": "p2p-transport",
+   "path": "bitcoin-32.1-x86_64-linux-gnu.tar.gz/bitcoin-32.1/bin/bitcoind",
+   "line": null,
+   "params": {
+    "host": "x86_64-linux-gnu",
+    "transport": "v2",
+    "session_id_bytes": "32",
+    "v2_offered": "true"
+   }
+  },
+  {
+   "rule": "rt-psbt",
+   "kind": "precise",
+   "category": "signing",
+   "path": "bitcoin-32.1-x86_64-linux-gnu.tar.gz/bitcoin-32.1/bin/bitcoind",
+   "line": null,
+   "params": {
+    "host": "x86_64-linux-gnu",
+    "version": "2",
+    "inputs_with_keys": "1",
+    "outputs_with_keys": "2"
+   }
+  },
+  {
+   "rule": "rt-rpc-cookie",
+   "kind": "precise",
+   "category": "password-storage",
+   "path": "bitcoin-32.1-x86_64-linux-gnu.tar.gz/bitcoin-32.1/bin/bitcoind",
+   "line": null,
+   "params": {
+    "host": "x86_64-linux-gnu",
+    "user": "__cookie__",
+    "secret_bytes": "32"
+   }
+  },
+  {
+   "rule": "rt-rpcauth",
+   "kind": "precise",
+   "category": "password-storage",
+   "path": "bitcoin-32.1-x86_64-linux-gnu.tar.gz/bitcoin-32.1/bin/bitcoind",
+   "line": null,
+   "params": {
+    "host": "x86_64-linux-gnu",
+    "mac": "HMAC-SHA256",
+    "salt_hex_chars": "32",
+    "accepted": "yes",
+    "wrong_password": "refused"
+   }
+  },
+  {
+   "rule": "rt-sha256-implementation",
+   "kind": "precise",
+   "category": "consensus-hashing",
+   "path": "bitcoin-32.1-x86_64-linux-gnu.tar.gz/bitcoin-32.1/bin/bitcoind",
+   "line": null,
+   "params": {
+    "host": "x86_64-linux-gnu",
+    "impl": "x86_shani(1way;2way)"
+   }
+  },
+  {
+   "rule": "rt-spend-verified",
+   "kind": "precise",
+   "category": "consensus-signatures",
+   "path": "bitcoin-32.1-x86_64-linux-gnu.tar.gz/bitcoin-32.1/bin/bitcoind",
+   "line": null,
+   "params": {
+    "host": "x86_64-linux-gnu",
+    "output": "p2tr (key path)",
+    "scheme": "BIP340 Schnorr",
+    "by_peer": "yes"
+   }
+  },
+  {
+   "rule": "rt-spend-verified",
+   "kind": "precise",
+   "category": "consensus-signatures",
+   "path": "bitcoin-32.1-x86_64-linux-gnu.tar.gz/bitcoin-32.1/bin/bitcoind",
+   "line": null,
+   "params": {
+    "host": "x86_64-linux-gnu",
+    "output": "p2wpkh",
+    "scheme": "ECDSA (DER)",
+    "by_peer": "yes"
+   }
+  },
+  {
+   "rule": "rt-transaction-signature",
+   "kind": "precise",
+   "category": "signing",
+   "path": "bitcoin-32.1-x86_64-linux-gnu.tar.gz/bitcoin-32.1/bin/bitcoind",
+   "line": null,
+   "params": {
+    "host": "x86_64-linux-gnu",
+    "output": "p2tr (key path)",
+    "scheme": "BIP340 Schnorr",
+    "signature_bytes": "64"
+   }
+  },
+  {
+   "rule": "rt-transaction-signature",
+   "kind": "precise",
+   "category": "signing",
+   "path": "bitcoin-32.1-x86_64-linux-gnu.tar.gz/bitcoin-32.1/bin/bitcoind",
+   "line": null,
+   "params": {
+    "host": "x86_64-linux-gnu",
+    "output": "p2wpkh",
+    "scheme": "ECDSA (DER)",
+    "signature_bytes": "71",
+    "pubkey_bytes": "33"
+   }
+  },
+  {
+   "rule": "rt-utxo-set-hash",
+   "kind": "precise",
+   "category": "consensus-hashing",
+   "path": "bitcoin-32.1-x86_64-linux-gnu.tar.gz/bitcoin-32.1/bin/bitcoind",
+   "line": null,
+   "params": {
+    "host": "x86_64-linux-gnu",
+    "hash_type": "hash_serialized_3",
+    "present": "true"
+   }
+  },
+  {
+   "rule": "rt-utxo-set-hash",
+   "kind": "precise",
+   "category": "consensus-hashing",
+   "path": "bitcoin-32.1-x86_64-linux-gnu.tar.gz/bitcoin-32.1/bin/bitcoind",
+   "line": null,
+   "params": {
+    "host": "x86_64-linux-gnu",
+    "hash_type": "muhash",
+    "present": "true"
+   }
+  },
+  {
+   "rule": "rt-wallet-encryption",
+   "kind": "precise",
+   "category": "wallet-encryption",
+   "path": "bitcoin-32.1-x86_64-linux-gnu.tar.gz/bitcoin-32.1/bin/bitcoind",
+   "line": null,
+   "params": {
+    "host": "x86_64-linux-gnu",
+    "derivation": "SHA-512 rounds (EVP_BytesToKey)",
+    "iterations": "calibrated to ~100 ms, at least 25000",
+    "salt_bytes": "8",
+    "crypted_key_bytes": "48",
+    "unlock": "yes",
+    "wrong_passphrase": "refused"
+   }
+  },
+  {
+   "rule": "rt-wallet-key-records",
+   "kind": "precise",
+   "category": "wallet-encryption",
+   "path": "bitcoin-32.1-x86_64-linux-gnu.tar.gz/bitcoin-32.1/bin/bitcoind",
+   "line": null,
+   "params": {
+    "host": "x86_64-linux-gnu",
+    "encrypted": "16",
+    "plaintext": "0"
+   }
+  },
+  {
+   "rule": "rt-block-filter",
+   "kind": "precise",
+   "category": "non-consensus-hashing",
+   "path": "bitcoin-32.1-win64.zip/bitcoin-32.1/bin/bitcoind.exe",
+   "line": null,
+   "params": {
+    "host": "x86_64-w64-mingw32",
+    "type": "basic",
+    "present": "true"
+   }
+  },
+  {
+   "rule": "rt-default-address",
+   "kind": "precise",
+   "category": "key-management",
+   "path": "bitcoin-32.1-win64.zip/bitcoin-32.1/bin/bitcoind.exe",
+   "line": null,
+   "params": {
+    "host": "x86_64-w64-mingw32",
+    "output": "p2wpkh"
+   }
+  },
+  {
+   "rule": "rt-hardware-rng",
+   "kind": "precise",
+   "category": "randomness",
+   "path": "bitcoin-32.1-win64.zip/bitcoin-32.1/bin/bitcoind.exe",
+   "line": null,
+   "params": {
+    "host": "x86_64-w64-mingw32",
+    "source": "RdRand"
+   }
+  },
+  {
+   "rule": "rt-hardware-rng",
+   "kind": "precise",
+   "category": "randomness",
+   "path": "bitcoin-32.1-win64.zip/bitcoin-32.1/bin/bitcoind.exe",
+   "line": null,
+   "params": {
+    "host": "x86_64-w64-mingw32",
+    "source": "RdSeed"
+   }
+  },
+  {
+   "rule": "rt-message-signature",
+   "kind": "precise",
+   "category": "signing",
+   "path": "bitcoin-32.1-win64.zip/bitcoin-32.1/bin/bitcoind.exe",
+   "line": null,
+   "params": {
+    "host": "x86_64-w64-mingw32",
+    "scheme": "ECDSA (compact, recoverable)",
+    "signature_bytes": "65",
+    "verified": "true"
+   }
+  },
+  {
+   "rule": "rt-musig2-descriptor",
+   "kind": "precise",
+   "category": "signing",
+   "path": "bitcoin-32.1-win64.zip/bitcoin-32.1/bin/bitcoind.exe",
+   "line": null,
+   "params": {
+    "host": "x86_64-w64-mingw32",
+    "accepted": "yes"
+   }
+  },
+  {
+   "rule": "rt-p2p-service",
+   "kind": "precise",
+   "category": "p2p-transport",
+   "path": "bitcoin-32.1-win64.zip/bitcoin-32.1/bin/bitcoind.exe",
+   "line": null,
+   "params": {
+    "host": "x86_64-w64-mingw32",
+    "p2p_v2": "true"
+   }
+  },
+  {
+   "rule": "rt-p2p-transport",
+   "kind": "precise",
+   "category": "p2p-transport",
+   "path": "bitcoin-32.1-win64.zip/bitcoin-32.1/bin/bitcoind.exe",
+   "line": null,
+   "params": {
+    "host": "x86_64-w64-mingw32",
+    "transport": "v1",
+    "session_id_bytes": "0",
+    "v2_offered": "false"
+   }
+  },
+  {
+   "rule": "rt-p2p-transport",
+   "kind": "precise",
+   "category": "p2p-transport",
+   "path": "bitcoin-32.1-win64.zip/bitcoin-32.1/bin/bitcoind.exe",
+   "line": null,
+   "params": {
+    "host": "x86_64-w64-mingw32",
+    "transport": "v2",
+    "session_id_bytes": "32",
+    "v2_offered": "true"
+   }
+  },
+  {
+   "rule": "rt-psbt",
+   "kind": "precise",
+   "category": "signing",
+   "path": "bitcoin-32.1-win64.zip/bitcoin-32.1/bin/bitcoind.exe",
+   "line": null,
+   "params": {
+    "host": "x86_64-w64-mingw32",
+    "version": "2",
+    "inputs_with_keys": "1",
+    "outputs_with_keys": "2"
+   }
+  },
+  {
+   "rule": "rt-rpc-cookie",
+   "kind": "precise",
+   "category": "password-storage",
+   "path": "bitcoin-32.1-win64.zip/bitcoin-32.1/bin/bitcoind.exe",
+   "line": null,
+   "params": {
+    "host": "x86_64-w64-mingw32",
+    "user": "__cookie__",
+    "secret_bytes": "32"
+   }
+  },
+  {
+   "rule": "rt-rpcauth",
+   "kind": "precise",
+   "category": "password-storage",
+   "path": "bitcoin-32.1-win64.zip/bitcoin-32.1/bin/bitcoind.exe",
+   "line": null,
+   "params": {
+    "host": "x86_64-w64-mingw32",
+    "mac": "HMAC-SHA256",
+    "salt_hex_chars": "32",
+    "accepted": "yes",
+    "wrong_password": "refused"
+   }
+  },
+  {
+   "rule": "rt-sha256-implementation",
+   "kind": "precise",
+   "category": "consensus-hashing",
+   "path": "bitcoin-32.1-win64.zip/bitcoin-32.1/bin/bitcoind.exe",
+   "line": null,
+   "params": {
+    "host": "x86_64-w64-mingw32",
+    "impl": "x86_shani(1way;2way)"
+   }
+  },
+  {
+   "rule": "rt-spend-verified",
+   "kind": "precise",
+   "category": "consensus-signatures",
+   "path": "bitcoin-32.1-win64.zip/bitcoin-32.1/bin/bitcoind.exe",
+   "line": null,
+   "params": {
+    "host": "x86_64-w64-mingw32",
+    "output": "p2tr (key path)",
+    "scheme": "BIP340 Schnorr",
+    "by_peer": "yes"
+   }
+  },
+  {
+   "rule": "rt-spend-verified",
+   "kind": "precise",
+   "category": "consensus-signatures",
+   "path": "bitcoin-32.1-win64.zip/bitcoin-32.1/bin/bitcoind.exe",
+   "line": null,
+   "params": {
+    "host": "x86_64-w64-mingw32",
+    "output": "p2wpkh",
+    "scheme": "ECDSA (DER)",
+    "by_peer": "yes"
+   }
+  },
+  {
+   "rule": "rt-transaction-signature",
+   "kind": "precise",
+   "category": "signing",
+   "path": "bitcoin-32.1-win64.zip/bitcoin-32.1/bin/bitcoind.exe",
+   "line": null,
+   "params": {
+    "host": "x86_64-w64-mingw32",
+    "output": "p2tr (key path)",
+    "scheme": "BIP340 Schnorr",
+    "signature_bytes": "64"
+   }
+  },
+  {
+   "rule": "rt-transaction-signature",
+   "kind": "precise",
+   "category": "signing",
+   "path": "bitcoin-32.1-win64.zip/bitcoin-32.1/bin/bitcoind.exe",
+   "line": null,
+   "params": {
+    "host": "x86_64-w64-mingw32",
+    "output": "p2wpkh",
+    "scheme": "ECDSA (DER)",
+    "signature_bytes": "71",
+    "pubkey_bytes": "33"
+   }
+  },
+  {
+   "rule": "rt-utxo-set-hash",
+   "kind": "precise",
+   "category": "consensus-hashing",
+   "path": "bitcoin-32.1-win64.zip/bitcoin-32.1/bin/bitcoind.exe",
+   "line": null,
+   "params": {
+    "host": "x86_64-w64-mingw32",
+    "hash_type": "hash_serialized_3",
+    "present": "true"
+   }
+  },
+  {
+   "rule": "rt-utxo-set-hash",
+   "kind": "precise",
+   "category": "consensus-hashing",
+   "path": "bitcoin-32.1-win64.zip/bitcoin-32.1/bin/bitcoind.exe",
+   "line": null,
+   "params": {
+    "host": "x86_64-w64-mingw32",
+    "hash_type": "muhash",
+    "present": "true"
+   }
+  },
+  {
+   "rule": "rt-wallet-encryption",
+   "kind": "precise",
+   "category": "wallet-encryption",
+   "path": "bitcoin-32.1-win64.zip/bitcoin-32.1/bin/bitcoind.exe",
+   "line": null,
+   "params": {
+    "host": "x86_64-w64-mingw32",
+    "derivation": "SHA-512 rounds (EVP_BytesToKey)",
+    "iterations": "calibrated to ~100 ms, at least 25000",
+    "salt_bytes": "8",
+    "crypted_key_bytes": "48",
+    "unlock": "yes",
+    "wrong_passphrase": "refused"
+   }
+  },
+  {
+   "rule": "rt-wallet-key-records",
+   "kind": "precise",
+   "category": "wallet-encryption",
+   "path": "bitcoin-32.1-win64.zip/bitcoin-32.1/bin/bitcoind.exe",
+   "line": null,
+   "params": {
+    "host": "x86_64-w64-mingw32",
+    "encrypted": "16",
+    "plaintext": "0"
+   }
+  }
+ ]
+}

@@ -1,0 +1,300 @@
+# CBOM scope for Bitcoin Core v32.1: what the CBOM covers, and why.
+#
+# Every collector of cbom-tools reads this file (run them with
+# `--project v32.1` from this repository's root). Anything an `include`
+# doesn't match is not scanned; each `exclude` says why. Change the scope
+# by pull request, with the reason in the diff. The plan is in ../PLAN.md,
+# the provenance of the inputs in provenance.md.
+#
+# Decided 2026-12-13: a detailed CBOM of the v32.1 release, the source
+# repository at its tag and the eight builds the project publishes, for
+# post-quantum readiness. Tests, benchmarks, fuzzing, CI and documentation
+# are out; test_bitcoin is covered as a shipped binary.
+
+version: 1
+goal: pqc-readiness
+system: Bitcoin Core v32.1
+format: CycloneDX 1.7 JSON
+
+# The repository the CBOM describes, pinned to the release tag's commit.
+# Collectors refuse to run when the checkout isn't at this commit.
+source:
+  repo: ../../bitcoin
+  commit: f0de87f040621468b956f01f526a43a010310501
+  tag: v32.1
+  url: https://github.com/bitcoin/bitcoin
+
+component:
+  name: Bitcoin Core
+  version: "32.1"
+  purl: pkg:github/bitcoin/bitcoin@v32.1
+  description: Bitcoin Core, the reference implementation of the Bitcoin protocol (node, wallet, GUI and tools)
+
+# Who made the analysis, and when: the CBOM's authors, manufacturer and
+# timestamp, and the licence the CBOM is shared under (the repository's
+# LICENSE). Move the date on whenever the CBOM changes: each change is a
+# new version of it. Its own properties use the tq:cbom namespace, as
+# CycloneDX's "internal" namespace is for properties that don't leave an
+# organization.
+analysis:
+  date: 2026-12-16
+  authors:
+    - name: Sorin Boloș
+  organization:
+    name: Transilvania Quantum SRL
+    url: [https://transilvania-quantum.com]
+  license: CC-BY-4.0
+  properties_namespace: tq:cbom
+
+# Who may read the CBOM and the report. Bitcoin Core is public software and
+# the findings describe public code; anything that looks like a security
+# issue goes to the project privately first (SECURITY.md), not into these
+# files.
+distribution:
+  tlp: CLEAR
+
+# Applies to every collector and every file it writes.
+output_policy:
+  never: [key material, secret values, credentials, user data]
+  only: [types, sizes, counts, versions, locations]
+
+evidence:
+  # Catch-all hits stay in findings/ and are counted per asset in the CBOM;
+  # only precise hits are listed as evidence occurrences.
+  catch_all: count
+
+# The surfaces collected, in the order the CBOM lists them.
+surfaces: [code, binaries, runtime, release]
+
+# ── The checklist ─────────────────────────────────────────────────────────
+# Each category is a question every CBOM answers in checklist.yaml, even
+# when the answer is "none". Rules and inventory entries use these ids.
+checklist:
+  categories:
+    consensus-signatures: >-
+      Which signature schemes does consensus verify (ECDSA, BIP340 Schnorr,
+      Taproot), over which curve, with which library and which modules?
+    consensus-hashing: >-
+      Which hashes does consensus rely on (block and transaction ids, Merkle
+      roots, proof of work, signature hashes, addresses, tagged hashes), and
+      which implementation runs on each build?
+    key-management: >-
+      How are private keys generated, derived (BIP32), encoded, stored,
+      imported, exported and erased from memory?
+    signing: >-
+      What do the wallet and the node sign (transactions with ECDSA, Schnorr
+      and MuSig2; messages; PSBTs), and how are nonces made?
+    wallet-encryption: >-
+      How is a wallet encrypted at rest: cipher, mode, how the key comes
+      from the passphrase, and what stays in the clear?
+    password-storage: >-
+      How are RPC credentials made, stored and checked (rpcauth, the cookie
+      file, rpcpassword), and is the comparison constant-time?
+    p2p-transport: >-
+      How is peer-to-peer traffic protected: BIP324's v2 transport
+      (ElligatorSwift ECDH, HKDF, ChaCha20-Poly1305), and when does it fall
+      back to v1 plaintext?
+    anonymity-networks: >-
+      Which cryptography do Tor and I2P connections use: onion service keys,
+      Tor control-port authentication, I2P SAM sessions and destination keys?
+    local-interfaces: >-
+      Which local interfaces (JSON-RPC and REST over HTTP, ZMQ, IPC, the
+      external signer) authenticate or encrypt, and which rely on the host?
+    tls: >-
+      Does any part of the release terminate or originate TLS, and with
+      which library?
+    non-consensus-hashing: >-
+      Which hashes and checksums protect data structures and resist denial
+      of service (SipHash with salts, MurmurHash3 in Bloom filters, CRC32C in
+      LevelDB, MuHash, obfuscation keys), and is any taken for protection it
+      doesn't give?
+    randomness: >-
+      Where does randomness come from (operating system, CPU instructions,
+      environment), how is it mixed and reseeded, and where is
+      non-cryptographic randomness used?
+    trust-anchors: >-
+      Which keys, hashes and certificates does the software trust as built
+      in (assumevalid, assumeutxo hashes, the signet challenge, seeds,
+      code-signing certificates, builder and maintainer keys)?
+    supply-chain: >-
+      How are sources, dependencies, builds and release artifacts pinned,
+      reproduced, attested and signed, and how can a user verify them?
+    third-party: >-
+      Which third-party libraries ship in each build, and which of their
+      cryptography is compiled in or switched off?
+
+# ── The builds ────────────────────────────────────────────────────────────
+# The eight hosts Guix builds for v32.1 (contrib/guix/README.md). Each gets
+# a CBOM of its own in builds/<host>.cdx.json with the assets it has: every
+# asset, unless inventory.yaml names the asset's builds. Artifacts are in
+# `release.dir`, verified against SHA256SUMS. `runtime` says how the runtime
+# collector runs the build's binaries ("docker <platform>", "native ..."),
+# or why it doesn't.
+builds:
+  - host: x86_64-linux-gnu
+    os: linux
+    arch: x86_64
+    artifact: bitcoin-32.1-x86_64-linux-gnu.tar.gz
+    debug: bitcoin-32.1-x86_64-linux-gnu-debug.tar.gz
+    runtime: docker linux/amd64
+  - host: aarch64-linux-gnu
+    os: linux
+    arch: aarch64
+    artifact: bitcoin-32.1-aarch64-linux-gnu.tar.gz
+    debug: bitcoin-32.1-aarch64-linux-gnu-debug.tar.gz
+    runtime: docker linux/arm64 (emulated)
+  - host: arm-linux-gnueabihf
+    os: linux
+    arch: armv7
+    artifact: bitcoin-32.1-arm-linux-gnueabihf.tar.gz
+    debug: bitcoin-32.1-arm-linux-gnueabihf-debug.tar.gz
+    runtime: docker linux/arm/v7 (emulated)
+  - host: riscv64-linux-gnu
+    os: linux
+    arch: riscv64
+    artifact: bitcoin-32.1-riscv64-linux-gnu.tar.gz
+    debug: bitcoin-32.1-riscv64-linux-gnu-debug.tar.gz
+    runtime: docker linux/riscv64 (emulated)
+  - host: powerpc64-linux-gnu
+    os: linux
+    arch: powerpc64 (big-endian)
+    artifact: bitcoin-32.1-powerpc64-linux-gnu.tar.gz
+    debug: bitcoin-32.1-powerpc64-linux-gnu-debug.tar.gz
+    runtime: no emulator for big-endian POWER here
+  - host: x86_64-w64-mingw32
+    os: windows
+    arch: x86_64
+    artifact: bitcoin-32.1-win64.zip
+    installer: bitcoin-32.1-win64-setup.exe
+    debug: bitcoin-32.1-win64-debug.zip
+    runtime: native Windows 11
+    signing: Authenticode
+  - host: x86_64-apple-darwin
+    os: macos
+    arch: x86_64
+    artifact: bitcoin-32.1-x86_64-apple-darwin.tar.gz
+    runtime: no macOS host
+    signing: Apple codesign
+  - host: arm64-apple-darwin
+    os: macos
+    arch: arm64
+    artifact: bitcoin-32.1-arm64-apple-darwin.tar.gz
+    runtime: no macOS host
+    signing: Apple codesign
+
+# The release: its artifacts, the signed checksums and the tag.
+release:
+  dir: ../../Temp/bc-32.1
+  # Where the binaries collector unpacks the executables and debug files
+  # (about 10 GB); outside the repository.
+  work: ../../Temp/bc-32.1-work
+  sums: evidence/SHA256SUMS
+  signatures: evidence/SHA256SUMS.asc
+  tag: v32.1
+  # The builders' and the tagger's public keys, as retrieved for the
+  # verification in provenance.md: algorithm and length by fingerprint.
+  keys: [evidence/builder-keys.txt, evidence/builder-keys-keyserver.txt]
+
+# ── Source code and build configuration ──────────────────────────────────
+# Globs are relative to the Bitcoin repository's root. Rule folders are
+# those of cbom-tools/rules/.
+code:
+  rules: [cpp, build, python, config]
+  include:
+    # The build system: options, conditional sources, compiler flags.
+    - CMakeLists.txt
+    - cmake/**
+    - src/**/CMakeLists.txt
+    - src/**/*.cmake
+    # The code that is compiled into the shipped binaries, the vendored
+    # libraries included (libsecp256k1, LevelDB, CRC32C, minisketch,
+    # libmultiprocess, ctaes, UniValue).
+    - src/**/*.c
+    - src/**/*.cc
+    - src/**/*.cpp
+    - src/**/*.h
+    - src/**/*.mm
+    - src/**/*.s
+    # Dependencies built for the release: pins, sources and options.
+    - depends/Makefile
+    - depends/*.mk
+    - depends/packages/*.mk
+    - depends/hosts/*.mk
+    - depends/builders/*.mk
+    # Patches depends applies to the dependencies, which can switch their
+    # cryptography on or off (zeromq's builtin_sha1.patch does).
+    - depends/patches/**
+    # The release process: Guix builds, code signing, attestations.
+    - contrib/guix/**
+    - contrib/macdeploy/**
+    - contrib/windeploy/**
+    # Tools shipped in the repository for users and maintainers.
+    - contrib/verify-binaries/**
+    - contrib/verify-commits/**
+    - contrib/signet/**
+    - contrib/devtools/**
+    - contrib/asmap/**
+    - contrib/seeds/**
+    - contrib/linearize/**
+    - contrib/utxo-tools/**
+    - contrib/message-capture/**
+    - contrib/tracing/**
+    - contrib/zmq/**
+    # Installed with the binaries: rpcauth.py, the example config, the
+    # Windows installer script.
+    - share/**
+  exclude:
+    "src/test/**": unit, functional-helper and fuzz tests; test_bitcoin is covered as a binary
+    "src/wallet/test/**": wallet unit tests
+    "src/qt/test/**": GUI tests
+    "src/ipc/test/**": IPC tests
+    "src/univalue/test/**": UniValue tests
+    "src/bench/**": benchmarks, not shipped
+    "src/crypto/ctaes/test.c": ctaes tests
+    "src/crypto/ctaes/bench.c": ctaes benchmarks
+    "src/secp256k1/src/tests.c": libsecp256k1 tests
+    "src/secp256k1/src/tests_exhaustive.c": libsecp256k1 tests
+    "src/secp256k1/src/ctime_tests.c": libsecp256k1 constant-time tests
+    "src/secp256k1/src/bench*.c": libsecp256k1 benchmarks
+    "src/secp256k1/src/bench.h": libsecp256k1 benchmarks
+    "src/secp256k1/src/modules/*/tests_impl.h": libsecp256k1 module tests
+    "src/secp256k1/src/modules/*/tests_exhaustive_impl.h": libsecp256k1 module tests
+    "src/secp256k1/src/modules/*/bench_impl.h": libsecp256k1 module benchmarks
+    "src/secp256k1/src/modules/*/*vectors*.h": libsecp256k1 test vectors
+    "src/secp256k1/src/testrand*.h": libsecp256k1 test randomness
+    "src/secp256k1/src/testutil.h": libsecp256k1 test helpers
+    "src/secp256k1/src/wycheproof/**": libsecp256k1 test vectors
+    "src/secp256k1/src/precompute_*.c": generators the library's developers run to make the precomputed tables, which are in scope
+    "src/secp256k1/examples/**": libsecp256k1 examples, not built (SECP256K1_BUILD_EXAMPLES OFF)
+    "src/secp256k1/contrib/**": libsecp256k1 contrib code, not built
+    "src/secp256k1/tools/**": libsecp256k1 developer tools
+    "src/secp256k1/sage/**": libsecp256k1 proofs and derivations
+    "src/secp256k1/ci/**": libsecp256k1 CI
+    "src/secp256k1/.github/**": libsecp256k1 CI
+    "src/leveldb/**/*_test.cc": LevelDB tests
+    "src/leveldb/util/testutil.*": LevelDB test helpers
+    "src/leveldb/benchmarks/**": LevelDB benchmarks
+    "src/leveldb/issues/**": LevelDB regression tests
+    "src/crc32c/src/*_unittest.cc": CRC32C tests
+    "src/crc32c/src/crc32c_test_main.cc": CRC32C tests
+    "src/crc32c/src/crc32c_benchmark.cc": CRC32C benchmarks
+    "src/minisketch/src/test.cpp": minisketch tests
+    "src/minisketch/src/bench.cpp": minisketch benchmarks
+    "src/minisketch/tests/**": minisketch tests
+    "src/minisketch/ci/**": minisketch CI
+    "src/ipc/libmultiprocess/example/**": libmultiprocess examples
+    "src/ipc/libmultiprocess/test/**": libmultiprocess tests
+    "src/ipc/libmultiprocess/ci/**": libmultiprocess CI
+    "contrib/devtools/bitcoin-tidy/**": a clang-tidy plugin for developers
+    "contrib/devtools/deterministic-fuzz-coverage/**": a coverage tool for developers
+    "contrib/devtools/deterministic-unittest-coverage/**": a coverage tool for developers
+    "contrib/devtools/iwyu/**": include-what-you-use mappings
+    "contrib/devtools/split-debug.sh.in": template of the script that splits debug symbols off; no cryptography
+    "contrib/verify-binaries/test.py": tests of verify.py
+    "share/pixmaps/**": icons
+    "share/qt/Info.plist.in": macOS bundle metadata, no cryptography
+    "cmake/*.in": templates the build fills in; the checks behind them are in cmake/*.cmake, in scope
+    "cmake/script/*.in": templates the build fills in
+    "**/*.md": documentation
+    "**/LICENSE": licence text
+    "**/.gitignore": git settings

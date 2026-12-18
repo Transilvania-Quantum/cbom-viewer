@@ -1,7 +1,8 @@
 # Design notes
 
-Ideas and decisions for the viewer, collected before any code is
-written. Started on 2026-12-17. Numbers quoted as examples come from the
+Ideas and decisions for the viewer. Started on 2026-12-17; stage 1 (any
+CBOM) and stage 2 (our `tq:` properties) built on 2026-12-18, see
+sections 3.5 and 3.6. Numbers quoted as examples come from the
 Bitcoin Core v32.1 CBOM made with cbom-tools (see the last section).
 [cbom-walkthrough.md](cbom-walkthrough.md) explains the CBOM itself,
 section by section; these notes build on it.
@@ -85,7 +86,8 @@ main structure.
 
 cbom-tools gives every asset a category (`tq:cbom:category` in ours), and
 migration.yaml groups assets into migration items. Both are ours, not
-CycloneDX's, and the viewer will use them later to make grouping easier.
+CycloneDX's. The viewer uses categories since Stage 2 (section 3.6);
+migration items come with Stage 3.
 They are different things:
 
 | | Category | Migration item |
@@ -101,6 +103,61 @@ They cut across each other: trust-anchors spans 6 items with 4 statuses;
 the wallet-signing item spans 3 categories. Categories make a clean tree
 to browse; the decisions (statuses) are per migration item.
 
+### 3.5 Stage 1: decided while building it
+
+- **Form: one HTML file, offline.** Nothing to install, no network
+  requests (a CBOM can be confidential). Fonts and logo are inside the
+  file; the visual system's Google Fonts import is left out at build
+  time. A CBOM can be embedded in the file (`npm run embed`). This
+  settles the form question of section 9.
+- **CycloneDX 1.6 and 1.7.** 1.6 is read with its field names
+  (`curve`, `algorithmRef`, `cryptoRefArray`, `signatureAlgorithmRef`,
+  `subjectPublicKeyRef`) into the same links as 1.7; a newer version is
+  read as 1.7, with a notice.
+- **Posture, not exposure.** Section 6's four buckets became the visual
+  system's five postures; [posture.md](posture.md) has the rules and the
+  choices to confirm.
+- **Generic first.** Stage 1 gives no meaning to any vendor property,
+  ours included: they are shown raw, by namespace. Stage 2 reads `tq:`
+  (section 3.6).
+- **Views:** Overview, Assets (list, drawer, asset page), Components,
+  Methodology.
+- **No dates rail.** The visual system's AppShell has a timeline rail
+  under the app bar; the viewer leaves it out (decided 2026-12-18): the
+  dates are in the Methodology view, where they have their sources.
+
+### 3.6 Stage 2: decided while building it
+
+[tq-properties.md](tq-properties.md) lists every property and what the
+viewer does with it.
+
+- **Read only when present.** The viewer reads `tq:cbom:` (or
+  `internal:cbom:`, cbom-tools' default) when the document uses it. A
+  CBOM without them looks as in Stage 1: no Categories tab, no extra
+  filters, no extra panels. A property of ours the viewer doesn't know
+  stays in the raw list.
+- **Categories get a view of their own** (section 3.4): the checklist,
+  one section per category, in the checklist's order, with its answer
+  (the bom-refs it names linked), what isn't covered yet, a posture bar
+  and its assets. Also a filter, a grouping of the asset list, and a
+  table on the Overview. Migration items wait for Stage 3: they are not
+  in the CBOM.
+- **Shown beside the posture, not in its place.** The CBOM's levels,
+  note, sources and "unrated" reason appear under the viewer's posture as
+  "What the CBOM states". One exception changes a posture, and only where
+  the table decides nothing: `levels:shor` ([posture.md](posture.md),
+  choice 8).
+- **Weaknesses are not postures.** They get a neutral tag in the list, a
+  panel on the asset page, a table on the Overview and a filter, with
+  CWE linked; posture colours stay for posture.
+- **How it is known** (basis, builds, builds shown, catch-all hits) has
+  its own panel on the asset page, and filters for basis and build. The
+  builds table lists every build, so a build that lacks the asset shows.
+- **The analysis** (surfaces, code scope, artifacts, runs, unused
+  cryptography, the source commit, a per-build CBOM's build) is on the
+  Overview. Code links point at `source-commit` rather than the purl's
+  tag.
+
 ## 4. The asset list (home screen)
 
 One row per asset:
@@ -110,13 +167,13 @@ One row per asset:
   curve, size, mode, then the main location.
 - **Type:** asset type and primitive or material type ("algorithm ·
   signature", "key · private-key", "certificate", "protocol").
-- **Quantum exposure** (section 6).
+- **Quantum posture** (section 6).
 - **Evidence** as counts, not occurrences: "592 occurrences in 78
   places" (our strong random number generator).
 - **Provided by,** from `dependencies.provides`: a library, the system
   itself, or "none stated".
 
-Grouped by exposure, then primitive. Assets with `scope: excluded` in a
+Grouped by posture, then primitive. Assets with `scope: excluded` in a
 folded group at the end. Search covers names, descriptions and file
 paths, so that "what cryptography is in `src/key.cpp`?" has an answer.
 
@@ -143,7 +200,7 @@ Rendered by asset type:
 A field the CBOM doesn't fill shows as "not stated": to anyone judging a
 CBOM, an absence is information.
 
-### 5.3 Quantum exposure
+### 5.3 Quantum posture
 
 Stated or derived, and why (section 6).
 
@@ -177,9 +234,12 @@ which tool or which reviewed file asserted it.
 
 Raw, grouped by namespace.
 
-## 6. Quantum exposure: the one thing the viewer computes
+## 6. Quantum posture: the one thing the viewer computes
 
-Four buckets: broken (Shor's algorithm), weakened (Grover's algorithm),
+Built as the visual system's five postures (Not assessed, Disallowed,
+Quantum-vulnerable, Hybrid, Quantum-safe); [posture.md](posture.md) has
+the rules as built. The first idea, kept for the record, was four
+buckets: broken (Shor's algorithm), weakened (Grover's algorithm),
 post-quantum, not applicable or unknown.
 
 - **Stated:** `nistQuantumSecurityLevel` when the CBOM gives it (47 of our
@@ -246,7 +306,8 @@ Changes to cbom-tools, so the viewer can be excellent from the file alone:
   are described in the project's METHOD.md (section 5); the namespace is
   set per project (cbom-tools' default is `internal:cbom`). The viewer
   needs one canonical, versioned description, published wherever the
-  viewer is.
+  viewer is. [tq-properties.md](tq-properties.md) describes what the
+  viewer reads today, and what it asks of cbom-tools; it can be the start.
 
 ## 9. Open questions
 
@@ -255,8 +316,8 @@ Changes to cbom-tools, so the viewer can be excellent from the file alone:
   want migration items.
 - Comparing two CBOMs (one release against the next): in the first
   design, or later?
-- Form: one file opened offline with nothing to install, or a hosted
-  application? This bears on what we can promise about confidentiality.
+- ~~Form: one file opened offline with nothing to install, or a hosted
+  application?~~ One offline file (section 3.5).
 - Public or private, and under what licence? This also decides where the
   property description (section 8) is published.
 - Should the operating system, Tor and I2P be components, so that the 45

@@ -1,0 +1,2311 @@
+# The CBOM's decisions for Bitcoin Core v32.1: what each piece of
+# cryptography is, what it protects, and which findings are its evidence.
+# Drafted by the agent on 2026-12-14 from the code, binaries, release and
+# runtime findings, revised on 2026-12-16, for review in a pull request. cbom-tools' README.md
+# describes the fields.
+#
+# Matchers for precise rules pin the parameters that define the asset (the
+# API, the function, the module), so a new call site joins as evidence and
+# a new kind of call stays unbound until someone decides. Matchers for
+# catch-all rules (c-crypto-include, py-crypto-names, config-crypto-words,
+# bin-crypto-word and the source constants) name the header, name or word,
+# so a new one needs a decision too. Binary findings carry the build's
+# host; a matcher without `host` takes every build's.
+#
+# One algorithm component per use. SHA-256, for instance, is several
+# components (sha256, sha256d, proof-of-work, merkle-root, base58check,
+# release-sha256sums and others), because each use has its own purpose,
+# evidence, builds and item in migration.yaml: what a quantum computer
+# changes, and who can change it, differs by use. Each carries the
+# algorithm's name and the algorithm's levels (levels.yaml), so an importer
+# that groups by name sees one SHA-256 with all its uses; and each finding is
+# evidence for one algorithm only (check.py --strict), so evidence counts
+# don't overlap. Keys, protocols and certificates point at the algorithms
+# they use (`related`), including those that Tor, I2P, cjdns and the
+# certificate authorities run for Bitcoin Core, so every algorithm a quantum
+# computer breaks is an algorithm component, with a level and `shor: true`.
+#
+# An entry is in every build unless `builds` lists the ones it is in, or
+# says `none` for what concerns the source or the release process alone.
+# That is a decision, checked against the evidence: build.py fails when a
+# build's own binaries or runs show an entry its `builds` leave out. The
+# macOS executables are stripped and have no debug archive, so they show
+# far less than the others; the same source builds them.
+#
+# Attribution, where it isn't obvious from the matchers:
+# - On Windows, CryptAcquireContextA, CryptGenRandom and CryptReleaseContext
+#   come from GCC's libssp (__guard_setup seeds the stack-protector canary;
+#   the symbol is in every debug file), not from Bitcoin Core.
+#   SystemFunction036 (RtlGenRandom) is imported by bitcoin-qt.exe alone:
+#   Qt's QRandomGenerator. MinGW's rand_s fallback, which libstdc++'s
+#   std::random_device calls, finds RtlGenRandom at run time instead.
+# - On Linux, getentropy is libstdc++'s std::random_device, which only
+#   minisketch uses; Bitcoin Core's own RNG calls getrandom. On macOS,
+#   getentropy is Bitcoin Core's own OS RNG.
+# - macOS's bitcoin-qt imports SecStaticCodeCreateWithPath and
+#   SecStaticCodeCheckValidityWithErrors from Qt, which checks the app's
+#   own code signature to learn whether it is sandboxed.
+
+# Bitcoin Core's own code: the algorithms and protocols it implements
+# itself, in src/crypto and the rest of its tree, rather than through a
+# library, the operating system, the CPU, Tor, the I2P router or the
+# release tooling. The libraries below are those that ship with
+# cryptography in them, and those without that depends or the tree
+# builds in; the list leaves out header-only helpers such as tinyformat,
+# and the C library and loaders the Linux and macOS builds take from the
+# system, so it is incomplete.
+system:
+  provides: [sha256, sha256-x86-sse4, sha256-x86-avx2, sha256-x86-shani, sha256-arm-shani, sha256d, proof-of-work,
+             merkle-root, taproot-tagged-hashes, ripemd160, sha1, siphash-2-4, siphash-1-3-uj, signature-cache-hash,
+             addrman-bucketing, muhash3072, block-filter-gcs, murmurhash3, obfuscation-key, rng-strong, sha512,
+             fast-random, insecure-random, bip32-derivation, hmac-sha512, base58check, memory-cleanse, psbt,
+             wallet-passphrase-kdf, rpcauth-hmac, bip324-transport, v1-transport, hkdf-sha256, chacha20-poly1305,
+             chacha20, sha3-256, tor-control-auth]
+  composition: incomplete
+
+assets:
+  # ── Consensus: signatures ────────────────────────────────────────────────
+  - id: ecdsa-verify
+    kind: algorithm
+    name: ECDSA-secp256k1
+    category: consensus-signatures
+    purpose: >-
+      Verifies the ECDSA signatures of legacy and SegWit v0 spends
+      (OP_CHECKSIG, OP_CHECKMULTISIG and their VERIFY forms) over
+      secp256k1, with libsecp256k1. Signatures are DER-encoded: since
+      BIP66, consensus rejects any that isn't strict DER
+      (IsValidSignatureEncoding) before it reaches the parser, which
+      stays lax for the signatures of blocks from before BIP66. Policy
+      demands low S, and the verifier normalizes S, as libsecp256k1
+      accepts only low S. Every node runs it for every input of every
+      block it validates.
+    cyclonedx: {ellipticCurve: secg/secp256k1, cryptoFunctions: [verify]}
+    match:
+      # Every verifying call but the signer's own check in src/key.cpp,
+      # which is ecdsa-sign's.
+      - {rule: c-secp256k1-call, fn~: "secp256k1_ecdsa_(verify|signature_parse_compact|signature_normalize)",
+         path~: "(?!src/key\\.cpp$).*"}
+      - {rule: cpp-btc-key-operation, api: Verify, path: src/script/interpreter.cpp}
+      - {rule: cpp-btc-hash-function, api: SignatureHash}
+      - {rule: bin-btc-function, api: CheckSignatureEncoding}
+      # The script interpreter's entry point, which runs both schemes; its
+      # symbol counts here, and schnorr-verify has its modules' symbols.
+      - {rule: bin-btc-function, api: VerifyScript}
+      # libsecp256k1's core API: contexts, keys, and ECDSA signing and
+      # verifying, one finding per executable. Its symbols can't tell
+      # verifying from signing, and every executable that signs also
+      # verifies, so it counts here; the modules (schnorrsig, extrakeys,
+      # musig, recovery, ellswift) count for their own algorithms.
+      - {rule: bin-secp256k1-core}
+      - {rule: bin-crypto-word, word: ecdsa}
+      - {rule: rt-spend-verified, scheme: ECDSA (DER)}
+
+  - id: schnorr-verify
+    kind: algorithm
+    name: BIP340 Schnorr (secp256k1)
+    category: consensus-signatures
+    purpose: >-
+      Verifies BIP340 Schnorr signatures for Taproot (BIP341) key-path
+      spends and tapscript (BIP342) OP_CHECKSIG and OP_CHECKSIGADD, over
+      secp256k1 with x-only public keys, with libsecp256k1's schnorrsig
+      and extrakeys modules. Also checks the Taproot output key's tweak
+      (CheckTapTweak).
+    cyclonedx: {primitive: signature, ellipticCurve: secg/secp256k1, cryptoFunctions: [verify]}
+    match:
+      - {rule: c-secp256k1-call, fn~: "secp256k1_(schnorrsig_verify|xonly_pubkey_parse|xonly_pubkey_tweak_add_check)"}
+      - {rule: cpp-btc-key-operation, api~: "VerifySchnorr|CheckTapTweak"}
+      - {rule: cpp-btc-hash-function, api: SignatureHashSchnorr}
+      - {rule: bin-secp256k1-module, module: schnorrsig}
+      - {rule: bin-secp256k1-extrakeys}
+      - {rule: c-secp256k1-module, module~: "SCHNORRSIG|EXTRAKEYS"}
+      - {rule: cmake-crypto-option-set, opt~: "SECP256K1_ENABLE_MODULE_(SCHNORRSIG|EXTRAKEYS)"}
+      - {rule: cmake-crypto-option-default, opt~: "SECP256K1_ENABLE_MODULE_(SCHNORRSIG|EXTRAKEYS)"}
+      - {rule: bin-crypto-word, word: schnorr}
+      - {rule: rt-spend-verified, scheme: BIP340 Schnorr}
+
+  # ── Consensus: hashing ───────────────────────────────────────────────────
+  - id: sha256
+    kind: algorithm
+    name: SHA-256
+    category: consensus-hashing
+    purpose: >-
+      Bitcoin's hash. Single SHA-256 is in P2WSH and P2TR script hashes,
+      OP_SHA256, HASH160's first step, the signature and script caches'
+      salted hashes, I2P addresses, and every tagged hash; double SHA-256
+      (sha256d) is listed separately. This is the portable implementation
+      every build has; SHA256AutoDetect picks a faster one when the CPU
+      has it (the sha256-x86-* and sha256-arm-shani assets).
+      libsecp256k1 has its own SHA-256 for BIP340 and RFC 6979.
+    cyclonedx: {implementationPlatform: generic, cryptoFunctions: [digest]}
+    match:
+      # The signature and script caches' salted hashes are signature-cache-hash's.
+      - {rule: cpp-btc-primitive, api: CSHA256, path~: "(?!src/script/sigcache\\.(cpp|h)$|src/validation\\.(cpp|h)$).*"}
+      - {rule: cpp-btc-implementation, api: CSHA256}
+      - {rule: cpp-btc-hash-function, api~: "SHA256Uint256|SHA256AutoDetect"}
+      - {rule: cpp-btc-sha256-variant, variant: sha256_implementation}
+      - {rule: c-const-sha256, path: src/crypto/sha256.cpp}
+      - {rule: c-const-sha256, path: src/secp256k1/src/hash_impl.h}
+      - {rule: c-crypto-include, header: crypto/sha256.h}
+      - {rule: bin-btc-class, api: CSHA256}
+      - {rule: bin-btc-function, api: SHA256Uint256}
+      - {rule: bin-sha256-autodetect}
+      - {rule: bin-const-sha256-iv}
+      - {rule: bin-const-sha256-k}
+      - {rule: bin-crypto-word, word: sha256}
+      - {rule: rt-sha256-implementation, impl: standard}
+
+  - id: sha256-x86-sse4
+    kind: algorithm
+    name: SHA-256
+    category: consensus-hashing
+    builds: [x86_64-linux-gnu, x86_64-w64-mingw32, x86_64-apple-darwin]
+    purpose: >-
+      SHA-256 for x86_64 CPUs with SSE4: one block at a time
+      (sha256_sse4) and four 64-byte inputs at once for Merkle trees
+      (sha256d64_sse41). Compiled into the x86_64 builds and chosen at
+      run time when the CPU has SSE4.1 but no SHA extensions.
+    cyclonedx: {implementationPlatform: x86_64, cryptoFunctions: [digest]}
+    match:
+      - {rule: cpp-btc-sha256-variant, variant~: "sha256_sse4|sha256d64_sse41"}
+      - {rule: c-const-sha256, path~: "src/crypto/sha256_sse41?\\.cpp"}
+      - {rule: cmake-conditional-crypto-source, src: sha256_sse41.cpp}
+      - {rule: cmake-crypto-isa-flags, var: SSE41_CXXFLAGS}
+      - {rule: bin-sha256-implementation, impl~: "sha256_sse4|sha256d64_sse41"}
+
+  - id: sha256-x86-avx2
+    kind: algorithm
+    name: SHA-256
+    category: consensus-hashing
+    builds: [x86_64-linux-gnu, x86_64-w64-mingw32, x86_64-apple-darwin]
+    purpose: >-
+      SHA-256 of eight 64-byte inputs at once with AVX2
+      (sha256d64_avx2), for Merkle trees on x86_64 CPUs without SHA
+      extensions.
+    cyclonedx: {implementationPlatform: x86_64, cryptoFunctions: [digest]}
+    match:
+      - {rule: cpp-btc-sha256-variant, variant: sha256d64_avx2}
+      - {rule: c-const-sha256, path: src/crypto/sha256_avx2.cpp}
+      - {rule: cmake-conditional-crypto-source, src: sha256_avx2.cpp}
+      - {rule: cmake-crypto-isa-flags, var: AVX2_CXXFLAGS}
+      - {rule: bin-sha256-implementation, impl: sha256d64_avx2}
+
+  - id: sha256-x86-shani
+    kind: algorithm
+    name: SHA-256
+    category: consensus-hashing
+    builds: [x86_64-linux-gnu, x86_64-w64-mingw32, x86_64-apple-darwin]
+    purpose: >-
+      SHA-256 with the x86 SHA extensions (SHA-NI): one block, and two
+      64-byte inputs at once. The x86_64 builds pick it on CPUs that have
+      them, as both x86_64 runs did ("x86_shani(1way;2way)").
+    cyclonedx: {implementationPlatform: x86_64, executionEnvironment: hardware, cryptoFunctions: [digest]}
+    match:
+      - {rule: bin-insn-x86-sha256}
+      - {rule: cpp-btc-sha256-variant, variant~: "sha256_x86_shani|sha256d64_x86_shani"}
+      - {rule: cmake-conditional-crypto-source, src: sha256_x86_shani.cpp}
+      - {rule: cmake-crypto-isa-flags, var: X86_SHANI_CXXFLAGS}
+      - {rule: bin-sha256-implementation, impl~: "sha256_x86_shani|sha256d64_x86_shani"}
+      - {rule: rt-sha256-implementation, impl: x86_shani(1way;2way)}
+
+  - id: sha256-arm-shani
+    kind: algorithm
+    name: SHA-256
+    category: consensus-hashing
+    builds: [aarch64-linux-gnu, arm64-apple-darwin]
+    purpose: >-
+      SHA-256 with the ARMv8 cryptography extensions: one block, and two
+      64-byte inputs at once. Only the aarch64 Linux build has it among
+      the builds with symbols; the emulated run picked it
+      ("arm_shani(1way;2way)"), as QEMU offers the instructions.
+      The 32-bit ARM, RISC-V and POWER builds use the portable code.
+    cyclonedx: {implementationPlatform: armv8-a, executionEnvironment: hardware, cryptoFunctions: [digest]}
+    match:
+      - {rule: bin-insn-arm64-sha256}
+      - {rule: cpp-btc-sha256-variant, variant~: "sha256_arm_shani|sha256d64_arm_shani"}
+      - {rule: c-const-sha256, path: src/crypto/sha256_arm_shani.cpp}
+      - {rule: cmake-conditional-crypto-source, src: sha256_arm_shani.cpp}
+      - {rule: cmake-crypto-isa-flags, var: ARM_SHANI_CXXFLAGS}
+      - {rule: bin-sha256-implementation, impl~: "sha256_arm_shani|sha256d64_arm_shani"}
+      - {rule: rt-sha256-implementation, impl: arm_shani(1way;2way)}
+
+  - id: sha256d
+    kind: algorithm
+    name: SHA-256
+    category: consensus-hashing
+    purpose: >-
+      Double SHA-256 (HASH256): block hashes, txids and wtxids, legacy
+      and SegWit v0 signature hashes, the v1 P2P message checksum,
+      Base58Check checksums, the checksums of peers.dat, anchors.dat and
+      undo files, and the hash_serialized_3 hash of the UTXO set. Proof
+      of work and Merkle roots are listed separately.
+    cyclonedx: {cryptoFunctions: [digest]}
+    match:
+      - {rule: cpp-btc-primitive, api~: "CHash256|HashVerifier|HashedSourceWriter"}
+      # The address manager's keyed hashes are addrman-bucketing's.
+      - {rule: cpp-btc-primitive, api: HashWriter, path~: "(?!src/addrman\\.cpp$).*"}
+      - {rule: cpp-btc-implementation, api~: "CHash256|HashWriter"}
+      - {rule: cpp-btc-hash-function, api: Hash, path~: "src/(?!leveldb/|common/bloom\\.|crypto/siphash\\.h|kernel/bitcoinkernel_wrapper\\.h|script/miniscript\\.h).*"}
+      - {rule: c-crypto-include, header~: "hash\\.h|\\.\\./\\.\\./hash\\.h", path~: "src/(?!secp256k1/|leveldb/).*"}
+      - {rule: bin-btc-class, api: HashWriter}
+      - {rule: py-hashlib, alg: sha256, path: contrib/linearize/linearize-data.py}
+      - {rule: py-crypto-import, path: contrib/linearize/linearize-data.py}
+      - {rule: py-crypto-names, path: contrib/linearize/linearize-data.py}
+      - {rule: rt-utxo-set-hash, hash_type: hash_serialized_3}
+
+  - id: proof-of-work
+    kind: algorithm
+    name: SHA-256
+    category: consensus-hashing
+    purpose: >-
+      Proof of work: a block header's double SHA-256, read as a number,
+      must be at most the target its nBits encode (CheckProofOfWork).
+      The signet miner in contrib grinds headers the same way.
+    cyclonedx: {cryptoFunctions: [digest, verify]}
+    match:
+      - {rule: cpp-btc-hash-function, api~: "CheckProofOfWork|CheckProofOfWorkImpl"}
+      - {rule: bin-btc-function, api~: "CheckProofOfWork|CheckProofOfWorkImpl"}
+      - {rule: py-crypto-names, path: contrib/signet/miner, name~: "nNonce|block\\.nNonce|header\\.nNonce|hashMerkleRoot|hashPrevBlock|hashes"}
+
+  - id: merkle-root
+    kind: algorithm
+    name: SHA-256
+    category: consensus-hashing
+    purpose: >-
+      Merkle roots of a block's txids (in the header) and wtxids (in the
+      coinbase's witness commitment), with double SHA-256 over pairs,
+      batched as 64-byte inputs (SHA256D64).
+    cyclonedx: {cryptoFunctions: [digest]}
+    weaknesses:
+      - id: duplicate-leaf
+        text: >-
+          The tree duplicates the last hash on an odd level, so two
+          different lists of transactions can have the same root
+          (CVE-2012-2459). Validation detects the mutation and doesn't
+          mark such a block invalid for good.
+        cwe: 345
+    match:
+      - {rule: cpp-btc-hash-function, api~: "BlockMerkleRoot|BlockWitnessMerkleRoot|ComputeMerkleRoot|SHA256D64"}
+      - {rule: bin-btc-function, api~: "BlockMerkleRoot|BlockWitnessMerkleRoot|ComputeMerkleRoot|SHA256D64"}
+
+  - id: taproot-tagged-hashes
+    kind: algorithm
+    name: SHA-256
+    category: consensus-hashing
+    purpose: >-
+      BIP340's tagged hashes, SHA-256 over SHA-256(tag) twice and the
+      data, as Taproot uses them: TapLeaf and TapBranch build the script
+      tree, TapTweak commits the output key to it, TapSighash is the
+      signature hash. libsecp256k1 tags BIP340's own challenge, nonce
+      and aux hashes.
+    cyclonedx: {cryptoFunctions: [digest]}
+    match:
+      - {rule: cpp-btc-tagged-hash, tag~: "TapLeaf|TapBranch|TapTweak|TapSighash"}
+      - {rule: cpp-btc-hash-function, api~: "ComputeTapleafHash|ComputeTapbranchHash|ComputeTaprootMerkleRoot"}
+      - {rule: cpp-btc-key-operation, api~: "ComputeTapTweakHash|CreateTapTweak"}
+      - {rule: bin-btc-function, api~: "TaggedHash|ComputeTapleafHash|ComputeTapbranchHash|ComputeTaprootMerkleRoot"}
+      - {rule: bin-str-tagged-hash, tag~: "TapLeaf|TapBranch|TapTweak|TapSighash"}
+
+  - id: ripemd160
+    kind: algorithm
+    name: RIPEMD-160
+    category: consensus-hashing
+    purpose: >-
+      RIPEMD-160, mostly as HASH160 (RIPEMD-160 of SHA-256): P2PKH, P2SH
+      and P2WPKH addresses commit to a 160-bit hash of a key or script.
+      Also OP_RIPEMD160 and OP_HASH160, and BIP32 key fingerprints.
+    cyclonedx: {cryptoFunctions: [digest]}
+    weaknesses:
+      - id: hash160-collisions
+        text: >-
+          160 bits give 80-bit collision resistance. Where several parties
+          build one P2SH script together, including P2SH-wrapped SegWit,
+          one of them can search for a collision with about 2^80 work;
+          P2WSH and P2TR commit with 256-bit hashes instead.
+        cwe: 328
+    match:
+      - {rule: cpp-btc-primitive, api~: "CRIPEMD160|CHash160"}
+      - {rule: cpp-btc-implementation, api~: "CRIPEMD160|CHash160"}
+      - {rule: cpp-btc-hash-function, api~: "Hash160|RIPEMD160"}
+      - {rule: c-const-ripemd160}
+      - {rule: c-const-sha1, path: src/crypto/ripemd160.cpp}
+      - {rule: c-const-md-iv, path: src/crypto/ripemd160.cpp}
+      - {rule: c-crypto-include, header: crypto/ripemd160.h}
+      - {rule: bin-btc-class, api: CRIPEMD160}
+      - {rule: bin-const-ripemd160-k}
+      # The initial values RIPEMD-160 shares with SHA-1 (and MD4, MD5)
+      # count for sha1; RIPEMD-160's own round constants are above.
+      - {rule: bin-crypto-word, word: ripemd}
+
+  - id: sha1
+    kind: algorithm
+    name: SHA-1
+    category: consensus-hashing
+    purpose: >-
+      OP_SHA1, a script opcode consensus still has to execute. Nothing
+      else in Bitcoin Core hashes with SHA-1.
+    cyclonedx: {cryptoFunctions: [digest]}
+    weaknesses:
+      - id: sha1-collisions
+        text: >-
+          SHA-1 collisions are practical (SHAttered, 2017). A script that
+          relies on OP_SHA1 for collision resistance can be defeated; the
+          opcode stays for consensus compatibility.
+        cwe: 328
+    match:
+      - {rule: cpp-btc-primitive, api: CSHA1}
+      - {rule: cpp-btc-implementation, api: CSHA1}
+      - {rule: c-const-sha1, path: src/crypto/sha1.cpp}
+      - {rule: c-const-md-iv, path: src/crypto/sha1.cpp}
+      - {rule: c-crypto-include, header: crypto/sha1.h}
+      - {rule: bin-btc-class, api: CSHA1}
+      - {rule: bin-const-md-iv}
+      - {rule: bin-crypto-word, word: sha1}
+
+  # ── Non-consensus hashing ────────────────────────────────────────────────
+  - id: siphash-2-4
+    kind: algorithm
+    name: SipHash-2-4
+    category: non-consensus-hashing
+    purpose: >-
+      Keyed 64-bit hashing with random per-process keys, so peers can't
+      craft collisions: the mempool's and wallet's hash tables
+      (SaltedTxidHasher, SaltedOutpointHasher and others), the network
+      code's deterministic randomizer, BIP152 compact block short ids
+      (keyed by the header and a nonce) and BIP158 block filters (keyed
+      by the block hash).
+    cyclonedx: {cryptoFunctions: [tag]}
+    match:
+      - {rule: cpp-btc-primitive, api~: "CSipHasher|PresaltedSipHasher|SipHashState|SaltedSipHasher|SaltedTxidHasher|SaltedWtxidHasher|SaltedOutpointHasher|SaltedUint256Hasher"}
+      - {rule: cpp-btc-implementation, api~: "CSipHasher|PresaltedSipHasher"}
+      - {rule: c-const-siphash, path: src/crypto/siphash.h}
+      - {rule: c-crypto-include, header~: "crypto/siphash\\.h|util/hasher\\.h|util/bytevectorhash\\.h"}
+      - {rule: bin-btc-class, api~: "CSipHasher|PresaltedSipHasher|SaltedSipHasher|SaltedTxidHasher|SaltedWtxidHasher|SaltedOutpointHasher"}
+      - {rule: bin-const-siphash-iv}
+      - {rule: bin-crypto-word, word: siphash}
+
+  - id: siphash-1-3-uj
+    kind: algorithm
+    name: SipHash-1-3
+    category: non-consensus-hashing
+    purpose: >-
+      SipHash-1-3 with 256-bit "jumbo" blocks (SipHasher13UJ): keyed
+      hashing of txids and outpoints for the UTXO cache's hash table and
+      the transaction index's key prefixes, where inputs are already
+      cryptographic hashes.
+    cyclonedx: {cryptoFunctions: [tag]}
+    match:
+      - {rule: cpp-btc-primitive, api: SipHasher13UJ}
+      - {rule: cpp-btc-implementation, api: SipHasher13UJ}
+      - {rule: bin-btc-class, api: SipHasher13UJ}
+
+  - id: signature-cache-hash
+    kind: algorithm
+    name: SHA-256
+    category: non-consensus-hashing
+    purpose: >-
+      Salted SHA-256 keys for the signature cache and the script
+      execution cache: a random nonce per process, so an attacker can't
+      predict which entries collide or get evicted.
+    cyclonedx: {cryptoFunctions: [digest]}
+    match:
+      - {rule: cpp-btc-primitive, api: SignatureCacheHasher}
+      - {rule: cpp-btc-primitive, api: CSHA256, path~: "src/script/sigcache\\.(cpp|h)|src/validation\\.(cpp|h)"}
+
+  - id: addrman-bucketing
+    kind: algorithm
+    name: SHA-256
+    category: non-consensus-hashing
+    purpose: >-
+      The address manager's bucket placement: double SHA-256 keyed by a
+      secret 256-bit nKey per node, so an attacker can't predict or crowd
+      the buckets their addresses land in (eclipse-attack resistance).
+    cyclonedx: {cryptoFunctions: [digest]}
+    match:
+      - {rule: cpp-btc-key-operation, api: GetCheapHash}
+      - {rule: cpp-btc-primitive, api: HashWriter, path: src/addrman.cpp}
+
+  - id: muhash3072
+    kind: algorithm
+    name: MuHash3072
+    category: non-consensus-hashing
+    purpose: >-
+      An incremental hash of the UTXO set (coinstatsindex,
+      gettxoutsetinfo muhash): each coin is hashed with SHA-256, expanded
+      with ChaCha20 to a 3072-bit number, and multiplied into a product
+      modulo the prime 2^3072 - 1103717.
+    cyclonedx: {primitive: hash, cryptoFunctions: [digest]}
+    weaknesses:
+      - id: muhash-discrete-log
+        text: >-
+          MuHash's collision resistance rests on the discrete logarithm
+          problem in its multiplicative group, which Shor's algorithm
+          solves. It is used for statistics and an index, not consensus.
+        cwe: 327
+    match:
+      - {rule: cpp-btc-primitive, api~: "MuHash3072|Num3072"}
+      - {rule: cpp-btc-implementation, api: MuHash3072}
+      - {rule: c-crypto-include, header: crypto/muhash.h}
+      - {rule: bin-btc-class, api~: "MuHash3072|Num3072"}
+      - {rule: rt-utxo-set-hash, hash_type: muhash}
+
+  - id: block-filter-gcs
+    kind: algorithm
+    name: SipHash-2-4
+    category: non-consensus-hashing
+    purpose: >-
+      BIP158 compact block filters: Golomb-coded sets of each block's
+      scripts, hashed with SipHash keyed by the block hash, served to
+      light clients (BIP157) and kept by -blockfilterindex.
+    cyclonedx: {cryptoFunctions: [tag]}
+    match:
+      - {rule: bin-btc-class, api~: "BlockFilter|GCSFilter"}
+      - {rule: rt-block-filter}
+
+  - id: murmurhash3
+    kind: algorithm
+    name: MurmurHash3
+    category: non-consensus-hashing
+    purpose: >-
+      The hash of BIP37 Bloom filters (CBloomFilter), which SPV clients
+      load, and of the rolling Bloom filters that remember recently seen
+      transactions and addresses (CRollingBloomFilter, with a random
+      tweak). Not cryptographic.
+    cyclonedx: {primitive: hash, cryptoFunctions: [digest]}
+    weaknesses:
+      - id: bip37-privacy
+        text: >-
+          BIP37 filters leak which addresses a client watches, and a
+          peer can make a node do costly filtering; serving them is off
+          by default (-peerbloomfilters=0).
+        cwe: 359
+    match:
+      - {rule: cpp-btc-hash-function, api: MurmurHash3}
+      - {rule: cpp-btc-hash-function, api: Hash, path~: "src/common/bloom\\.(cpp|h)"}
+      - {rule: c-const-murmur}
+      - {rule: bin-btc-class, api~: "CBloomFilter|CRollingBloomFilter"}
+      - {rule: bin-btc-function, api: MurmurHash3}
+      - {rule: bin-crypto-word, word: murmur}
+
+  - id: crc32c
+    kind: algorithm
+    name: CRC-32C
+    category: non-consensus-hashing
+    purpose: >-
+      LevelDB's checksum of each block and log record of the block index,
+      the chainstate and the indexes, from Google's crc32c library, with
+      SSE4.2 or ARMv8 CRC instructions where the CPU has them. It detects
+      corruption, not tampering.
+    cyclonedx: {primitive: other, cryptoFunctions: [digest]}
+    match:
+      - {rule: c-const-crc}
+      - {rule: cmake-crypto-isa-flags, var~: "SSE42_CXXFLAGS|ARM64_CRC_CXXFLAGS"}
+      - {rule: cmake-crypto-isa-flags, path: src/crc32c/CMakeLists.txt}
+      - {rule: bin-const-crc32c-table}
+      - {rule: bin-crypto-word, word: crc32c}
+
+  - id: obfuscation-key
+    kind: algorithm
+    name: XOR obfuscation
+    category: non-consensus-hashing
+    purpose: >-
+      A random 8-byte key XORed over the chainstate database and the
+      block and undo files, so that byte patterns from transactions
+      don't trip antivirus scanners. It hides nothing from anyone who
+      can read the key, which is stored beside the data.
+    cyclonedx: {primitive: other, cryptoFunctions: [encrypt, decrypt]}
+    match:
+      - {rule: cpp-btc-primitive, api: Obfuscation}
+      - {rule: cpp-btc-implementation, api: Obfuscation}
+      - {rule: c-crypto-include, header: util/obfuscation.h}
+      - {rule: bin-btc-class, api: Obfuscation}
+
+  # ── Randomness ───────────────────────────────────────────────────────────
+  - id: rng-strong
+    kind: algorithm
+    name: Bitcoin Core RNG
+    category: randomness
+    purpose: >-
+      Bitcoin Core's own random number generator (random.cpp): a 256-bit
+      pool hashed with SHA-512, fed by the OS, the CPU's RDSEED and RDRAND
+      where present, timestamps, and a dump of the environment at start
+      and periodically (RandAddStaticEnv, RandAddDynamicEnv); output
+      "strong" requests are strengthened by ~100 ms of repeated SHA-512.
+      Keys, nonces, salts and cookies come from it.
+    cyclonedx: {primitive: drbg, cryptoFunctions: [generate]}
+    match:
+      - {rule: cpp-btc-hash-function, api~: "GetRandBytes|GetStrongRandBytes|GetRandHash|RandAddEvent|RandAddPeriodic|RandomInit|Random_SanityCheck"}
+      - {rule: cpp-btc-primitive, api: CSHA512, path~: "src/random(env)?\\.(cpp|h)"}
+      - {rule: c-crypto-include, header~: "random\\.h|randomenv\\.h", path~: "src/(?!leveldb/).*"}
+      - {rule: bin-btc-function, api~: "GetRandBytes|GetStrongRandBytes|RandAddEvent|RandAddPeriodic|RandomInit"}
+      - {rule: bin-rng-source}
+      - {rule: rt-hardware-rng, source: none}
+
+  - id: sha512
+    kind: algorithm
+    name: SHA-512
+    category: randomness
+    purpose: >-
+      The RNG's mixing function, and the hash inside HMAC-SHA512 (BIP32)
+      and the wallet's passphrase key derivation.
+    cyclonedx: {cryptoFunctions: [digest]}
+    match:
+      # The RNG's and the wallet passphrase derivation's own uses are theirs.
+      - {rule: cpp-btc-primitive, api: CSHA512, path~: "(?!src/random(env)?\\.(cpp|h)$|src/wallet/crypter\\.cpp$).*"}
+      - {rule: cpp-btc-implementation, api: CSHA512}
+      - {rule: c-const-sha512}
+      - {rule: c-crypto-include, header: crypto/sha512.h}
+      - {rule: bin-btc-class, api: CSHA512}
+      - {rule: bin-const-sha512-iv}
+      - {rule: bin-const-sha512-k}
+      - {rule: bin-crypto-word, word: sha512}
+
+  - id: os-entropy
+    kind: algorithm
+    name: OS random number generator
+    category: randomness
+    purpose: >-
+      The operating system's generator, Bitcoin Core's main entropy
+      source (GetOSRand): getrandom on Linux, getentropy on macOS, sysctl
+      KERN_ARND on the BSDs, BCryptGenRandom on Windows, /dev/urandom as
+      the fallback.
+    cyclonedx: {primitive: drbg, cryptoFunctions: [generate]}
+    match:
+      - {rule: c-os-random}
+      - {rule: c-random-device}
+      - {rule: cmake-crypto-library, lib: bcrypt}
+      - {rule: c-crypto-include, header~: "bcrypt\\.h|sys/random\\.h"}
+      - {rule: bin-import-os-random, fn: getrandom}
+      - {rule: bin-import-os-random, fn: getentropy, host~: ".*-apple-darwin"}
+      - {rule: bin-import-os-random, fn: BCryptGenRandom}
+      - {rule: bin-import-crypto-function, fn: BCryptGenRandom}
+      - {rule: bin-import-crypto-library, lib: bcrypt.dll}
+      - {rule: bin-import-library, lib~: "bcrypt\\.dll|libc\\.so\\.6|/usr/lib/libSystem\\.B\\.dylib"}
+      - {rule: bin-crypto-word, word: getrandom}
+
+  - id: hardware-rng
+    kind: algorithm
+    name: RDRAND/RDSEED
+    category: randomness
+    builds: [x86_64-linux-gnu, x86_64-w64-mingw32, x86_64-apple-darwin]
+    purpose: >-
+      The x86 instructions RDSEED and RDRAND, mixed into the pool as an
+      extra source when the CPU has them; never the only source. ARM's
+      RNDR isn't used in this release.
+    cyclonedx: {primitive: drbg, executionEnvironment: hardware, implementationPlatform: x86_64,
+                cryptoFunctions: [generate]}
+    match:
+      - {rule: c-cpu-random}
+      - {rule: bin-const-rdrand}
+      - {rule: bin-const-rdseed}
+      - {rule: bin-crypto-word, word~: "rdrand|rdseed"}
+      - {rule: rt-hardware-rng, source~: "RdRand|RdSeed"}
+
+  - id: fast-random
+    kind: algorithm
+    name: FastRandomContext (ChaCha20)
+    category: randomness
+    purpose: >-
+      FastRandomContext: ChaCha20 as a fast generator, seeded from the
+      strong RNG, for randomness that isn't secret but must not be
+      predictable, such as peer selection, shuffles, Poisson timers and
+      coin selection.
+    cyclonedx: {primitive: drbg, cryptoFunctions: [generate]}
+    match:
+      - {rule: cpp-btc-primitive, api: FastRandomContext}
+      - {rule: cpp-btc-primitive, api: ChaCha20, path~: "src/random\\.(cpp|h)"}
+      - {rule: cpp-btc-implementation, api: FastRandomContext}
+      - {rule: cpp-btc-hash-function, api: MakeExponentiallyDistributed}
+      - {rule: bin-btc-class, api: FastRandomContext}
+
+  - id: insecure-random
+    kind: algorithm
+    name: xoshiro256++
+    category: randomness
+    purpose: >-
+      InsecureRandomContext: a non-cryptographic generator for
+      randomness nobody can exploit, such as the cluster linearization's
+      tie-breaking, and tests.
+    cyclonedx: {primitive: other, cryptoFunctions: [generate]}
+    match:
+      - {rule: cpp-btc-primitive, api: InsecureRandomContext}
+      - {rule: cpp-btc-implementation, api: InsecureRandomContext}
+      - {rule: bin-btc-class, api: InsecureRandomContext}
+
+  - id: stack-canary-seed
+    kind: algorithm
+    name: CryptGenRandom
+    category: randomness
+    builds: [x86_64-w64-mingw32]
+    purpose: >-
+      On Windows, GCC's libssp seeds the stack-protector canary from
+      CryptGenRandom through a legacy CryptoAPI context
+      (CryptAcquireContextA), before main. A toolchain default, not
+      Bitcoin Core's code.
+    cyclonedx: {primitive: drbg, cryptoFunctions: [generate]}
+    match:
+      - {rule: bin-import-os-random, fn: CryptGenRandom}
+      - {rule: bin-import-crypto-function, fn~: "CryptAcquireContextA|CryptReleaseContext"}
+      - {rule: bin-import-crypto-library, lib: ADVAPI32.dll}
+      - {rule: bin-import-library, lib: ADVAPI32.dll}
+
+  # ── Keys ─────────────────────────────────────────────────────────────────
+  - id: secp256k1-private-keys
+    kind: material
+    name: secp256k1 private keys
+    category: key-management
+    purpose: >-
+      Private keys on secp256k1: made from the strong RNG
+      (GenerateRandomKey, MakeNewKey), checked against the curve order,
+      kept in secure memory, held by wallets' descriptors and signing
+      providers, and imported or exported as WIF (Base58Check). Also the
+      BIP324 ephemeral keys.
+    cyclonedx: {type: private-key, size: 256}
+    related: [ecdsa-sign, schnorr-sign]
+    match:
+      - {rule: cpp-btc-implementation, api~: "CKey|KeyPair|ECC_Context"}
+      - {rule: cpp-btc-hash-function, api~: "GenerateRandomKey|ECC_InitSanityCheck|EncodeSecret|DecodeSecret"}
+      - {rule: cpp-btc-key-operation, api~: "MakeNewKey|VerifyPubKey|GetPubKey"}
+      - {rule: c-secp256k1-call, fn~: "secp256k1_(ec_seckey_verify|ec_pubkey_create|keypair_create|context_(create|randomize|destroy))"}
+      - {rule: c-crypto-include, header~: "key\\.h|key_io\\.h|wallet/scriptpubkeyman\\.h"}
+      - {rule: bin-btc-class, api~: "CKey|ECC_Context|SigningProvider|FlatSigningProvider|DescriptorScriptPubKeyMan|LegacyDataSPKM"}
+      - {rule: bin-btc-function, api~: "GenerateRandomKey|ECC_InitSanityCheck|DecodeSecret"}
+      - {rule: bin-crypto-word, word: secp256k1}
+
+  - id: secp256k1-public-keys
+    kind: material
+    name: secp256k1 public keys
+    category: key-management
+    purpose: >-
+      Public keys: compressed (33 bytes) and uncompressed (65) for ECDSA,
+      x-only (32) for BIP340, and ElligatorSwift-encoded (64) for BIP324;
+      parsed, validated, serialized, compared and tweaked with
+      libsecp256k1. Every output script commits to one or more of them,
+      directly or through a hash. The wallet's default output type is
+      P2WPKH (-addresstype=bech32), which shows only a hash of the key
+      until the coin is spent, as the runs' first addresses confirmed.
+    cyclonedx: {type: public-key, size: 256}
+    related: [ecdsa-verify, schnorr-verify, ellswift-ecdh, bip32-derivation]
+    match:
+      - {rule: rt-default-address}
+      - {rule: cpp-btc-implementation, api~: "CPubKey|XOnlyPubKey"}
+      - {rule: cpp-btc-key-operation, api~: "IsFullyValid|Decompress"}
+      - {rule: c-secp256k1-call, fn~: "secp256k1_(ec_pubkey_(parse|serialize|cmp)|xonly_pubkey_(serialize|from_pubkey|tweak_add))"}
+      - {rule: c-crypto-include, header: pubkey.h}
+      - {rule: bin-btc-class, api~: "CPubKey|XOnlyPubKey"}
+
+  - id: bip32-derivation
+    kind: algorithm
+    name: BIP32 (secp256k1)
+    category: key-management
+    purpose: >-
+      BIP32 hierarchical deterministic keys: the master key comes from the
+      seed (HMAC-SHA512 keyed "Bitcoin seed"), and each child key is its
+      parent plus a tweak that HMAC-SHA512 (hmac-sha512) derives from the
+      chain code: a scalar addition for private keys, a point addition on
+      secp256k1 for public ones. So an extended public key (xpub) gives
+      the public key of every non-hardened child below it, and its
+      security is secp256k1's: with Shor's algorithm, one xpub gives
+      every private key below it. Extended keys are exchanged as
+      xprv/xpub (Base58Check).
+    cyclonedx: {primitive: other, ellipticCurve: secg/secp256k1, cryptoFunctions: [keyderive]}
+    match:
+      - {rule: cpp-btc-implementation, api~: "CExtKey|CExtPubKey"}
+      - {rule: cpp-btc-hash-function, api~: "BIP32Hash|DeriveExtKey|EncodeExtKey|DecodeExtKey|EncodeExtPubKey|DecodeExtPubKey"}
+      - {rule: cpp-btc-key-operation, api~: "Derive|Neuter"}
+      - {rule: cpp-btc-key-operation, api: SetSeed, path~: "src/wallet/.*"}
+      - {rule: c-secp256k1-call, fn~: "secp256k1_ec_(seckey|pubkey)_tweak_add"}
+      - {rule: c-crypto-include, header: util/bip32.h}
+      - {rule: bin-btc-class, api~: "CExtKey|CExtPubKey"}
+      - {rule: bin-btc-function, api: BIP32Hash}
+      - {rule: bin-str-bip32-seed}
+
+  - id: hmac-sha512
+    kind: algorithm
+    name: HMAC-SHA-512
+    category: key-management
+    purpose: >-
+      HMAC with SHA-512 (CHMAC_SHA512), the function inside BIP32: it
+      makes the master key and chain code from the seed, and each child's
+      tweak and chain code from its parent's chain code. A 256-bit chain
+      code keys it.
+    cyclonedx: {cryptoFunctions: [keyderive, tag]}
+    match:
+      - {rule: cpp-btc-primitive, api: CHMAC_SHA512}
+      - {rule: cpp-btc-implementation, api: CHMAC_SHA512}
+      - {rule: c-crypto-include, header: crypto/hmac_sha512.h}
+      - {rule: bin-btc-class, api: CHMAC_SHA512}
+
+  - id: base58check
+    kind: algorithm
+    name: SHA-256
+    category: key-management
+    purpose: >-
+      Base58Check, the encoding of legacy addresses, WIF private keys and
+      BIP32 extended keys: a 4-byte double-SHA-256 checksum catches typing
+      errors. Bech32 and Bech32m addresses use a BCH code instead.
+    cyclonedx: {cryptoFunctions: [digest]}
+    match:
+      - {rule: cpp-btc-hash-function, api~: "EncodeBase58Check|DecodeBase58Check"}
+      - {rule: c-crypto-include, header: base58.h}
+      - {rule: bin-btc-function, api: DecodeBase58Check}
+
+  - id: memory-cleanse
+    kind: algorithm
+    name: memory_cleanse
+    category: key-management
+    purpose: >-
+      Erases secrets from memory: memory_cleanse wipes keys, seeds,
+      passphrases and cipher states in a way the compiler can't remove;
+      the secure allocator (LockedPool) keeps key material in locked
+      pages (mlock, VirtualLock) that aren't swapped out, and zeroes it
+      on free.
+    cyclonedx: {primitive: other, cryptoFunctions: [other]}
+    match:
+      - {rule: cpp-btc-hash-function, api: memory_cleanse}
+      - {rule: cmake-conditional-crypto-source, src: ../support/lockedpool.cpp}
+      - {rule: c-crypto-include, header~: "support/allocators/secure\\.h|support/cleanse\\.h|support/lockedpool\\.h"}
+      - {rule: bin-btc-function, api: memory_cleanse}
+
+  # ── Signing ──────────────────────────────────────────────────────────────
+  - id: ecdsa-sign
+    kind: algorithm
+    name: ECDSA-secp256k1
+    category: signing
+    purpose: >-
+      The wallet's ECDSA signatures for legacy and SegWit v0 inputs, with
+      libsecp256k1: deterministic nonces (RFC 6979) with extra entropy,
+      grinding for a low R so signatures are 71 bytes or less, and low S.
+      The signer verifies each signature before releasing it.
+    cyclonedx: {ellipticCurve: secg/secp256k1, cryptoFunctions: [sign]}
+    match:
+      - {rule: c-secp256k1-call, fn~: "secp256k1_ecdsa_(sign|signature_serialize_(der|compact))"}
+      # CKey::Sign verifies each signature before it releases it.
+      - {rule: c-secp256k1-call, fn: secp256k1_ecdsa_verify, path: src/key.cpp}
+      - {rule: cpp-btc-key-operation, api: Verify, path: src/key.cpp}
+      - {rule: cpp-btc-key-operation, api: Sign}
+      # The signing entry points, which make Schnorr signatures too; their
+      # symbols count here, and schnorr-sign has its own (KeyPair, the
+      # BIP340 nonce tag).
+      - {rule: bin-btc-function, api~: "ProduceSignature|SignTransaction|SignSignature"}
+      - {rule: rt-transaction-signature, scheme: ECDSA (DER)}
+
+  - id: schnorr-sign
+    kind: algorithm
+    name: BIP340 Schnorr (secp256k1)
+    category: signing
+    purpose: >-
+      The wallet's BIP340 signatures for Taproot key-path and script-path
+      spends, with libsecp256k1's schnorrsig module and 32 bytes of fresh
+      randomness per signature (BIP340's aux_rand), on keys tweaked for
+      the output (TapTweak).
+    cyclonedx: {primitive: signature, ellipticCurve: secg/secp256k1, cryptoFunctions: [sign]}
+    match:
+      - {rule: c-secp256k1-call, fn~: "secp256k1_(schnorrsig_sign32|keypair_xonly_pub|keypair_xonly_tweak_add)"}
+      - {rule: cpp-btc-key-operation, api: SignSchnorr}
+      - {rule: bin-btc-class, api: KeyPair}
+      - {rule: bin-str-tagged-hash, tag: BIP0340/nonce}
+      - {rule: rt-transaction-signature, scheme: BIP340 Schnorr}
+
+  - id: musig2
+    kind: algorithm
+    name: MuSig2
+    category: signing
+    purpose: >-
+      MuSig2 (BIP327) multi-signatures, new in descriptors (musig()) and
+      PSBTs: keys aggregated into one Taproot key, nonces from a session
+      id made with the strong RNG, partial signatures aggregated into one
+      BIP340 signature. libsecp256k1's musig module does the arithmetic.
+    cyclonedx: {primitive: signature, ellipticCurve: secg/secp256k1, cryptoFunctions: [sign, verify]}
+    match:
+      - {rule: c-secp256k1-call, fn~: "secp256k1_musig_.*"}
+      - {rule: cpp-btc-hash-function, api~: "MuSig2AggregatePubkeys|CreateMuSig2Nonce|CreateMuSig2PartialSig|CreateMuSig2AggregateSig|MuSig2SessionID|CreateMuSig2SyntheticXpub"}
+      - {rule: c-crypto-include, header~: "musig\\.h|secp256k1_musig\\.h", path~: "src/(?!secp256k1/).*"}
+      - {rule: c-secp256k1-module, module: MUSIG}
+      - {rule: cmake-crypto-option-set, opt: SECP256K1_ENABLE_MODULE_MUSIG}
+      - {rule: cmake-crypto-option-default, opt: SECP256K1_ENABLE_MODULE_MUSIG}
+      - {rule: bin-btc-class, api: MuSig2SecNonce}
+      - {rule: bin-btc-function, api~: "MuSig2AggregatePubkeys|CreateMuSig2Nonce|CreateMuSig2PartialSig|CreateMuSig2AggregateSig|MuSig2SessionID"}
+      - {rule: bin-secp256k1-module, module: musig}
+      - {rule: bin-crypto-word, word: musig}
+      - {rule: rt-musig2-descriptor}
+
+  - id: message-signing
+    kind: algorithm
+    name: ECDSA-secp256k1
+    category: signing
+    purpose: >-
+      signmessage and verifymessage: a compact recoverable ECDSA signature
+      (65 bytes) over the double SHA-256 of "Bitcoin Signed Message:\n"
+      and the message; the verifier recovers the key and compares it with
+      a P2PKH address. libsecp256k1's recovery module, which Bitcoin's
+      build switches on.
+    cyclonedx: {ellipticCurve: secg/secp256k1, cryptoFunctions: [sign, verify]}
+    match:
+      - {rule: cpp-btc-hash-function, api~: "MessageSign|MessageVerify|MessageHash"}
+      - {rule: cpp-btc-key-operation, api~: "SignCompact|RecoverCompact"}
+      - {rule: c-secp256k1-call, fn~: "secp256k1_ecdsa_(sign_recoverable|recover|recoverable_signature_.*)"}
+      - {rule: c-secp256k1-module, module: RECOVERY}
+      - {rule: cmake-crypto-option-set, opt: SECP256K1_ENABLE_MODULE_RECOVERY}
+      - {rule: cmake-crypto-option-default, opt: SECP256K1_ENABLE_MODULE_RECOVERY}
+      - {rule: c-crypto-include, header~: "common/signmessage\\.h|secp256k1_recovery\\.h", path~: "src/(?!secp256k1/).*"}
+      - {rule: bin-btc-function, api~: "MessageSign|MessageVerify|MessageHash"}
+      - {rule: bin-secp256k1-recovery}
+      - {rule: bin-str-message-magic}
+      - {rule: rt-message-signature}
+
+  - id: psbt
+    kind: protocol
+    name: PSBT
+    category: signing
+    purpose: >-
+      Partially signed transactions (BIP174, version 2 per BIP370):
+      unsigned transactions with the keys, scripts, hash preimages and
+      partial signatures signers need, passed between wallets, hardware
+      signers and coordinators. Their contents aren't encrypted, and by
+      default (bip32derivs) the wallet adds the public key and
+      derivation path of each of its inputs and change outputs, as the
+      runs' PSBTs showed; PSBT_GLOBAL_XPUB can carry whole xpubs, which
+      Bitcoin Core passes on but doesn't add.
+    cyclonedx: {type: other, version: "2"}
+    related: [ecdsa-sign, schnorr-sign, musig2]
+    match:
+      - {rule: rt-psbt}
+
+  # ── Wallet encryption ────────────────────────────────────────────────────
+  - id: wallet-aes
+    kind: algorithm
+    name: AES-256-CBC
+    category: wallet-encryption
+    purpose: >-
+      Encrypts each private key of an encrypted wallet with the master
+      key, AES-256-CBC with PKCS#7 padding and an IV from the double
+      SHA-256 of the public key; the master key is itself encrypted the
+      same way under the passphrase's key. The AES is ctaes, a
+      constant-time implementation. Public data (addresses, descriptors'
+      public keys, transactions, labels) stays in the clear.
+    cyclonedx: {primitive: block-cipher, mode: cbc, padding: pkcs7, cryptoFunctions: [encrypt, decrypt]}
+    match:
+      - {rule: cpp-btc-primitive, api~: "AES256Encrypt|AES256Decrypt|AES256CBCEncrypt|AES256CBCDecrypt|CCrypter"}
+      - {rule: cpp-btc-implementation, api~: "AES256Encrypt|AES256Decrypt|AES256CBCEncrypt|AES256CBCDecrypt|CCrypter"}
+      - {rule: cpp-btc-hash-function, api~: "EncryptSecret|DecryptSecret|DecryptKey"}
+      - {rule: cpp-btc-key-operation, api~: "Encrypt|Decrypt", path~: "src/(wallet/.*|crypto/aes\\.cpp)"}
+      - {rule: c-openssl, path: src/crypto/ctaes/ctaes.c}
+      - {rule: cmake-conditional-crypto-source, src: aes.cpp}
+      - {rule: c-crypto-include, header~: "crypto/aes\\.h|wallet/crypter\\.h|crypto/ctaes/ctaes\\.[ch]|ctaes\\.h"}
+      - {rule: bin-btc-class, api~: "AES256Encrypt|AES256Decrypt|AES256CBCEncrypt|AES256CBCDecrypt|CCrypter"}
+      - {rule: bin-btc-function, api~: "EncryptSecret|DecryptSecret|DecryptKey"}
+      - {rule: bin-crypto-word, word: aes}
+      - {rule: rt-wallet-key-records}
+
+  - id: wallet-master-key
+    kind: material
+    name: Wallet master key
+    category: wallet-encryption
+    purpose: >-
+      A random 256-bit key per encrypted wallet (from the strong RNG),
+      stored encrypted under the passphrase in the wallet's mkey record
+      with its salt, derivation method and round count.
+    cyclonedx: {type: secret-key, size: 256}
+    related: [wallet-aes, wallet-passphrase-kdf]
+    match:
+      - {rule: cpp-btc-primitive, api: CMasterKey}
+      - {rule: bin-btc-class, api: CMasterKey}
+      - {rule: bin-btc-function, api~: "EncryptMasterKey|DecryptMasterKey"}
+      - {rule: rt-wallet-encryption}
+
+  - id: wallet-passphrase-kdf
+    kind: algorithm
+    name: SHA-512 iterated (EVP_BytesToKey)
+    category: wallet-encryption
+    purpose: >-
+      Turns the wallet passphrase and an 8-byte random salt into the
+      AES-256 key and IV that encrypt the master key: SHA-512 iterated,
+      as OpenSSL's EVP_BytesToKey does (derivation method 0), for as many
+      rounds as take about 100 ms on the machine, never fewer than 25000.
+    cyclonedx: {primitive: kdf, cryptoFunctions: [keyderive]}
+    weaknesses:
+      - id: kdf-not-memory-hard
+        text: >-
+          Iterated SHA-512 isn't memory-hard, so guessing passphrases
+          parallelizes well on GPUs and ASICs, and a wallet encrypted on a
+          slow machine gets fewer rounds. A strong passphrase is the
+          defence.
+        cwe: 916
+    match:
+      - {rule: cpp-btc-key-operation, api: SetKeyFromPassphrase}
+      - {rule: cpp-btc-primitive, api: CSHA512, path: src/wallet/crypter.cpp}
+      - {rule: rt-wallet-encryption}
+
+  # ── RPC credentials ──────────────────────────────────────────────────────
+  - id: rpc-cookie
+    kind: material
+    name: RPC cookie
+    category: password-storage
+    purpose: >-
+      The default RPC credential: 32 random bytes, written as hex with
+      the user __cookie__ to the .cookie file in the data directory at
+      each start (readable by the owner only, per -rpccookieperms), and
+      deleted at shutdown. Clients on the same machine read it.
+    cyclonedx: {type: credential, size: 256}
+    match:
+      - {rule: cpp-btc-hash-function, api: GenerateAuthCookie}
+      - {rule: bin-btc-function, api: GenerateAuthCookie}
+      - {rule: bin-str-rpc-auth, what~: "__cookie__|\\.cookie"}
+      - {rule: rt-rpc-cookie}
+
+  - id: rpcauth-hmac
+    kind: algorithm
+    name: HMAC-SHA-256
+    category: password-storage
+    purpose: >-
+      rpcauth credentials: the config file stores user:salt$hash, where
+      the hash is HMAC-SHA256 of the password keyed by a 16-byte random
+      salt, so the password itself isn't stored. share/rpcauth/rpcauth.py
+      makes the salt and a 256-bit password with Python's secrets. The
+      node compares HMACs in constant time (TimingResistantEqual).
+    cyclonedx: {cryptoFunctions: [tag, verify]}
+    weaknesses:
+      - id: rpcauth-fast-hash
+        text: >-
+          One HMAC per guess makes a stolen rpcauth line cheap to attack
+          offline; it is safe only with random passwords such as the
+          256-bit ones rpcauth.py makes.
+        cwe: 916
+    match:
+      - {rule: cpp-btc-primitive, api: CHMAC_SHA256, path: src/httprpc.cpp}
+      - {rule: cpp-btc-primitive, api: CHMAC_SHA256, path~: "src/crypto/hmac_sha256\\.(cpp|h)"}
+      - {rule: cpp-btc-implementation, api: CHMAC_SHA256}
+      - {rule: cpp-btc-hash-function, api: TimingResistantEqual}
+      - {rule: c-crypto-include, header: crypto/hmac_sha256.h}
+      - {rule: py-hmac, path: share/rpcauth/rpcauth.py}
+      - {rule: py-secrets-token, path: share/rpcauth/rpcauth.py}
+      - {rule: py-crypto-import, path: share/rpcauth/rpcauth.py}
+      - {rule: py-crypto-names, path: share/rpcauth/rpcauth.py}
+      - {rule: config-crypto-words, path: share/examples/bitcoin.conf}
+      - {rule: bin-btc-class, api: CHMAC_SHA256}
+      - {rule: bin-crypto-word, word: hmac}
+      - {rule: bin-str-rpc-auth, what: rpcauth}
+      - {rule: rt-rpcauth}
+
+  # ── P2P transport ────────────────────────────────────────────────────────
+  - id: bip324-transport
+    kind: protocol
+    name: BIP324 v2 P2P transport
+    category: p2p-transport
+    purpose: >-
+      Encrypted, authenticated peer-to-peer connections (BIP324), on by
+      default and advertised with the P2P_V2 service bit: an
+      ElligatorSwift ECDH handshake, keys from HKDF-SHA256, packets in
+      ChaCha20-Poly1305 with forward-secure rekeying, lengths in
+      FSChaCha20, and garbage to defeat fingerprinting. There is no
+      authentication of the peer's identity; the session id lets users
+      compare out of band.
+    cyclonedx: {type: other, version: "2"}
+    related: [ellswift-ecdh, hkdf-sha256, chacha20-poly1305, chacha20]
+    weaknesses:
+      - id: bip324-unauthenticated
+        text: >-
+          Connections are encrypted but peers aren't authenticated, so an
+          active man in the middle can still relay (and read) traffic;
+          BIP324 defeats passive observers and cheap tampering.
+        cwe: 306
+    match:
+      - {rule: cpp-btc-primitive, api: BIP324Cipher}
+      - {rule: cpp-btc-implementation, api: BIP324Cipher}
+      - {rule: cpp-btc-key-operation, api~: "Encrypt|Decrypt", path~: "src/(bip324|net)\\.cpp"}
+      - {rule: c-crypto-include, header: bip324.h}
+      - {rule: bin-btc-class, api~: "BIP324Cipher|V2Transport"}
+      - {rule: bin-crypto-word, word: cipher}
+      - {rule: bin-str-bip324}
+      - {rule: rt-p2p-transport, transport: v2}
+      - {rule: rt-p2p-service}
+
+  - id: v1-transport
+    kind: protocol
+    name: Bitcoin P2P v1 transport
+    category: p2p-transport
+    purpose: >-
+      The original peer-to-peer protocol: plaintext messages with a
+      4-byte double-SHA-256 checksum, which detects corruption only. Used
+      with peers that don't offer v2, and when -v2transport=0.
+    cyclonedx: {type: other, version: "1"}
+    related: [sha256d]
+    weaknesses:
+      - id: v1-plaintext
+        text: >-
+          Anyone on the path can read and alter v1 traffic, and see which
+          transactions a node relays first.
+        cwe: 319
+    match:
+      - {rule: rt-p2p-transport, transport: v1}
+
+  - id: ellswift-ecdh
+    kind: algorithm
+    name: ECDH-secp256k1
+    category: p2p-transport
+    purpose: >-
+      BIP324's key exchange: each side sends an ephemeral secp256k1 key
+      encoded with ElligatorSwift (64 bytes indistinguishable from
+      random), and both compute an x-only ECDH secret hashed with the
+      BIP324 tag. libsecp256k1's ellswift module.
+    cyclonedx: {ellipticCurve: secg/secp256k1, cryptoFunctions: [keygen, keyderive]}
+    match:
+      - {rule: cpp-btc-key-operation, api~: "EllSwiftCreate|ComputeBIP324ECDHSecret"}
+      - {rule: cpp-btc-implementation, api: EllSwiftPubKey}
+      - {rule: c-secp256k1-call, fn~: "secp256k1_ellswift_.*"}
+      - {rule: c-secp256k1-module, module: ELLSWIFT}
+      - {rule: cmake-crypto-option-default, opt: SECP256K1_ENABLE_MODULE_ELLSWIFT}
+      - {rule: c-crypto-include, header: secp256k1_ellswift.h}
+      - {rule: bin-btc-class, api: EllSwiftPubKey}
+      - {rule: bin-secp256k1-module, module: ellswift}
+      - {rule: bin-crypto-word, word~: "ellswift|ecdh"}
+
+  - id: hkdf-sha256
+    kind: algorithm
+    name: HKDF-SHA-256
+    category: p2p-transport
+    purpose: >-
+      Derives BIP324's session keys, session id and garbage terminators
+      from the ECDH secret (HKDF with HMAC-SHA256, 32-byte outputs).
+    cyclonedx: {cryptoFunctions: [keyderive]}
+    match:
+      - {rule: cpp-btc-primitive, api: CHKDF_HMAC_SHA256_L32}
+      - {rule: cpp-btc-primitive, api: CHMAC_SHA256, path: src/crypto/hkdf_sha256_32.cpp}
+      - {rule: cpp-btc-implementation, api: CHKDF_HMAC_SHA256_L32}
+      - {rule: c-crypto-include, header: crypto/hkdf_sha256_32.h}
+      - {rule: bin-btc-class, api: CHKDF_HMAC_SHA256_L32}
+      - {rule: bin-crypto-word, word: hkdf}
+
+  - id: chacha20-poly1305
+    kind: algorithm
+    name: ChaCha20-Poly1305
+    category: p2p-transport
+    purpose: >-
+      BIP324's packet encryption: the RFC 8439 AEAD, rekeyed every 224
+      messages for forward secrecy (FSChaCha20Poly1305).
+    cyclonedx: {primitive: ae, cryptoFunctions: [encrypt, decrypt, tag]}
+    match:
+      - {rule: cpp-btc-primitive, api~: "AEADChaCha20Poly1305|FSChaCha20Poly1305|Poly1305"}
+      - {rule: cpp-btc-implementation, api~: "AEADChaCha20Poly1305|FSChaCha20Poly1305|Poly1305"}
+      - {rule: cpp-btc-hash-function, api~: "poly1305_init|poly1305_update|poly1305_finish"}
+      - {rule: cpp-btc-key-operation, api~: "Encrypt|Decrypt", path: src/crypto/chacha20poly1305.cpp}
+      - {rule: c-crypto-include, header~: "crypto/chacha20poly1305\\.h|crypto/poly1305\\.h"}
+      - {rule: bin-btc-class, api~: "AEADChaCha20Poly1305|FSChaCha20Poly1305|Poly1305"}
+      - {rule: bin-crypto-word, word: poly1305}
+
+  - id: chacha20
+    kind: algorithm
+    name: ChaCha20
+    category: p2p-transport
+    purpose: >-
+      The ChaCha20 stream cipher: BIP324's length encryption (FSChaCha20,
+      rekeyed every 224 messages), the cipher inside ChaCha20-Poly1305,
+      the generator behind FastRandomContext, and MuHash's expansion of
+      a hash to a 3072-bit number.
+    cyclonedx: {algorithmFamily: ChaCha20, cryptoFunctions: [encrypt, decrypt]}
+    match:
+      # FastRandomContext's ChaCha20 in random.cpp is fast-random's.
+      - {rule: cpp-btc-primitive, api~: "ChaCha20|ChaCha20Aligned|FSChaCha20", path~: "(?!src/random\\.(cpp|h)$).*"}
+      - {rule: cpp-btc-implementation, api~: "ChaCha20|ChaCha20Aligned|FSChaCha20"}
+      - {rule: c-const-chacha}
+      - {rule: c-crypto-include, header: crypto/chacha20.h}
+      - {rule: bin-btc-class, api~: "ChaCha20|ChaCha20Aligned|FSChaCha20"}
+      - {rule: bin-const-chacha-sigma}
+      - {rule: bin-crypto-word, word: chacha}
+
+  # ── Anonymity networks ───────────────────────────────────────────────────
+  - id: tor-onion-service
+    kind: protocol
+    name: Tor onion service v3
+    category: anonymity-networks
+    purpose: >-
+      With -listenonion (on by default when Tor's control port answers),
+      the node asks Tor for an onion service (ADD_ONION NEW:ED25519-V3,
+      with Tor's proof-of-work DoS defences where Tor supports them) and
+      reaches .onion peers through Tor's SOCKS5 proxy. Tor does the
+      cryptography; the node checks v3 addresses' SHA3-256 checksums.
+    cyclonedx: {type: other, version: "3"}
+    related: [onion-service-key, ed25519, x25519, sha3-256, tor-control-auth]
+    match:
+      - {rule: c-crypto-include, header: torcontrol.h}
+      - {rule: bin-btc-class, api: TorController}
+      - {rule: bin-str-tor-control, what~: "ADD_ONION|PoWDefensesEnabled"}
+
+  - id: onion-service-key
+    kind: material
+    name: Tor onion service key
+    category: anonymity-networks
+    purpose: >-
+      The onion service's Ed25519 private key: Tor generates it on the
+      first ADD_ONION, and the node stores it in onion_v3_private_key in
+      the data directory, so the .onion address stays the same across
+      restarts.
+    cyclonedx: {type: private-key, size: 256}
+    related: [ed25519, tor-onion-service]
+    match:
+      - {rule: bin-str-tor-control, what: "NEW:ED25519-V3"}
+
+  - id: sha3-256
+    kind: algorithm
+    name: SHA3-256
+    category: anonymity-networks
+    purpose: >-
+      The checksum in Tor v3 onion addresses (SHA3-256 over ".onion
+      checksum", the public key and the version), checked when the node
+      parses or makes one; Keccak-f[1600] underneath.
+    cyclonedx: {cryptoFunctions: [digest]}
+    match:
+      - {rule: cpp-btc-primitive, api: SHA3_256}
+      - {rule: cpp-btc-implementation, api: SHA3_256}
+      - {rule: cpp-btc-hash-function, api: KeccakF}
+      - {rule: c-const-keccak}
+      - {rule: c-crypto-include, header: crypto/sha3.h}
+      - {rule: bin-btc-class, api: SHA3_256}
+      - {rule: bin-btc-function, api: KeccakF}
+      - {rule: bin-const-keccak-rc}
+      - {rule: bin-crypto-word, word~: "keccak|sha3"}
+
+  - id: tor-control-auth
+    kind: algorithm
+    name: HMAC-SHA-256
+    category: anonymity-networks
+    purpose: >-
+      Authentication to Tor's control port: SAFECOOKIE, an HMAC-SHA256
+      challenge and response keyed by "Tor safe cookie authentication"
+      strings, proving knowledge of Tor's cookie file without sending it;
+      or HASHEDPASSWORD, which sends -torpassword in the clear on the
+      local connection.
+    cyclonedx: {cryptoFunctions: [tag, verify]}
+    match:
+      - {rule: cpp-btc-primitive, api: CHMAC_SHA256, path: src/torcontrol.cpp}
+      - {rule: bin-str-tor-control, what~: "SAFECOOKIE|HASHEDPASSWORD|Tor safe cookie authentication .*"}
+
+  - id: i2p-sam-session
+    kind: protocol
+    name: I2P SAM v3.1 session
+    category: anonymity-networks
+    purpose: >-
+      With -i2psam, the node reaches I2P through the router's SAM bridge:
+      a session with a persistent destination (or a transient one for
+      outbound connections) whose b32 address is the SHA-256 of the
+      destination. The router does the I2P cryptography; the node asks
+      for EdDSA-SHA512-Ed25519 destinations (ed25519) and for lease sets
+      encrypted with ECIES-X25519 or ElGamal (i2p-lease-set-ecies-x25519,
+      i2p-lease-set-elgamal).
+      The router's transports, NTCP2 and SSU2, agree on keys with X25519.
+    cyclonedx: {type: other, version: "3.1"}
+    related: [i2p-destination-key, ed25519, i2p-lease-set-ecies-x25519, i2p-lease-set-elgamal, x25519, sha256]
+    match:
+      - {rule: c-crypto-include, header: i2p.h}
+      - {rule: cpp-btc-primitive, api: CSHA256, path: src/i2p.cpp}
+      - {rule: bin-btc-class, api: Session}
+      - {rule: bin-str-i2p}
+
+  - id: i2p-destination-key
+    kind: material
+    name: I2P destination key
+    category: anonymity-networks
+    purpose: >-
+      The node's persistent I2P destination (SIGNATURE_TYPE=7, Ed25519),
+      which the router makes and the node stores in i2p_private_key in
+      the data directory.
+    cyclonedx: {type: private-key}
+    related: [ed25519, i2p-sam-session]
+    match:
+      - {rule: bin-str-i2p, setting: SIGNATURE_TYPE, value: "7"}
+
+  - id: ed25519
+    kind: algorithm
+    name: Ed25519
+    category: anonymity-networks
+    purpose: >-
+      EdDSA over edwards25519, the signature scheme of the node's Tor v3
+      onion service key (ADD_ONION NEW:ED25519-V3) and of its I2P
+      destination (SIGNATURE_TYPE=7, EdDSA-SHA512-Ed25519). Bitcoin Core
+      chooses the type; Tor and the I2P router make the keys and sign
+      with them. An onion address is its Ed25519 public key, so it gives
+      the key away to anyone who knows the address.
+    cyclonedx: {primitive: signature, ellipticCurve: other/Ed25519, parameterSetIdentifier: Ed25519,
+                cryptoFunctions: [sign, verify]}
+    match:
+      - {rule: bin-str-tor-control, what: "NEW:ED25519-V3"}
+      - {rule: bin-str-i2p, setting: SIGNATURE_TYPE, value: "7"}
+
+  - id: x25519
+    kind: algorithm
+    name: X25519
+    category: anonymity-networks
+    purpose: >-
+      Diffie-Hellman over Curve25519, the key agreement of Tor's circuits
+      (ntor) and onion service connections (hs-ntor), which the node uses
+      through Tor's SOCKS5 proxy and asks for with ADD_ONION; of the I2P
+      router's transports (NTCP2, SSU2); and of the cjdns router's
+      sessions. Those routers do the key agreement; Bitcoin Core neither
+      computes it nor chooses it.
+    cyclonedx: {primitive: key-agree, algorithmFamily: ECDH, ellipticCurve: other/Curve25519,
+                parameterSetIdentifier: X25519, cryptoFunctions: [keygen, keyderive]}
+    match:
+      - {rule: bin-str-tor-control, what: ADD_ONION}
+
+  # The node asks for lease sets of two encryption types at once
+  # (i2cp.leaseSetEncType=4,0): two algorithms, each its own component,
+  # with its own level and finding.
+  - id: i2p-lease-set-ecies-x25519
+    kind: algorithm
+    name: ECIES-X25519
+    category: anonymity-networks
+    purpose: >-
+      How peers encrypt to the node's I2P destination, by preference: the
+      node asks the router for lease sets of encryption type 4,
+      ECIES-X25519-AEAD-Ratchet (X25519 key agreement, ChaCha20-Poly1305
+      and HKDF), beside type 0 (i2p-lease-set-elgamal). The choice is
+      Bitcoin Core's, in src/i2p.cpp; the router does the encryption.
+    cyclonedx: {ellipticCurve: other/Curve25519, parameterSetIdentifier: "I2P encryption type 4",
+                cryptoFunctions: [encapsulate, decapsulate]}
+    match:
+      - {rule: bin-str-i2p, setting: i2cp.leaseSetEncType, value: "4"}
+
+  - id: i2p-lease-set-elgamal
+    kind: algorithm
+    name: ElGamal-2048
+    category: anonymity-networks
+    purpose: >-
+      The node's lease sets also offer encryption type 0, ElGamal over a
+      2048-bit group (with AES-256 and session tags), so routers that
+      have only ElGamal can still reach it. I2P calls the type obsolete;
+      accepting it is Bitcoin Core's choice, in src/i2p.cpp, and the
+      router does the encryption.
+    cyclonedx: {parameterSetIdentifier: "I2P encryption type 0", cryptoFunctions: [encapsulate, decapsulate]}
+    match:
+      - {rule: bin-str-i2p, setting: i2cp.leaseSetEncType, value: "0"}
+
+  - id: cjdns
+    kind: protocol
+    name: cjdns
+    category: anonymity-networks
+    purpose: >-
+      Connections to peers on the cjdns network (fc00::/8), which the
+      fixed seeds include and -cjdnsreachable enables: the node opens
+      ordinary IPv6 connections, and the cjdns router encrypts them
+      between nodes whose addresses derive from a double SHA-512 of
+      their Curve25519 public keys. Bitcoin Core adds no cryptography of
+      its own.
+    cyclonedx: {type: other}
+    related: [x25519]
+    match:
+      - {rule: trust-seed-cjdns}
+
+  # ── Trust anchors ────────────────────────────────────────────────────────
+  - id: chain-anchor-hashes
+    kind: material
+    name: Built-in block hashes
+    category: trust-anchors
+    purpose: >-
+      Block hashes each chain's parameters build in: the genesis block,
+      BIP34's activation block, and assumevalid's block, below which the
+      node skips script checks of blocks in the best chain. A wrong value
+      can only come with a new release, which reviewers check.
+    cyclonedx: {type: digest, size: 256}
+    related: [sha256d]
+    match:
+      - {rule: cpp-btc-chain-anchor, anchor~: "hashGenesisBlock|BIP34Hash|defaultAssumeValid"}
+
+  - id: assumeutxo-hashes
+    kind: material
+    name: assumeutxo snapshot hashes
+    category: trust-anchors
+    purpose: >-
+      For each chain, the hash_serialized_3 of the UTXO set at chosen
+      heights: a snapshot loaded with loadtxoutset must hash to it before
+      the node uses it, and the node still validates the chain up to the
+      snapshot in the background.
+    cyclonedx: {type: digest, size: 256}
+    related: [sha256d]
+    match:
+      - {rule: cpp-btc-chain-anchor, anchor: hash_serialized}
+
+  - id: signet-challenge
+    kind: material
+    name: Default signet challenge
+    category: trust-anchors
+    purpose: >-
+      The default signet's block-signing script, a 1-of-2 multisig of
+      two secp256k1 public keys: only their holders can make signet
+      blocks. The contrib signet miner signs blocks with it through a
+      PSBT. Test network only.
+    cyclonedx: {type: public-key}
+    related: [ecdsa-verify]
+    match:
+      - {rule: cpp-btc-signet-challenge}
+      - {rule: py-crypto-names, path: contrib/signet/miner, name~: "signed|psbt_signed"}
+
+  - id: seed-addresses
+    kind: material
+    name: Fixed seed addresses
+    category: trust-anchors
+    purpose: >-
+      Peers to try when nothing else is known, built into
+      chainparamsseeds.h from contrib/seeds. Besides IPv4 and IPv6
+      addresses, which carry no cryptography, they include Tor v3
+      addresses (Ed25519 public keys), I2P b32 addresses (SHA-256 of a
+      destination, which holds Ed25519 and encryption keys) and CJDNS
+      addresses (from a hash of a Curve25519 key): each of these names a
+      key, and only that key's holder can answer at the address.
+    cyclonedx: {type: public-key}
+    related: [ed25519]
+    match:
+      - {rule: trust-compiled-seeds}
+      - {rule: trust-seed-onion-v3}
+      - {rule: trust-seed-i2p}
+      - {rule: trust-seed-cjdns}
+
+  - id: maintainer-pgp-keys
+    kind: material
+    name: Maintainers' PGP keys
+    category: trust-anchors
+    builds: none
+    purpose: >-
+      contrib/verify-commits trusts five OpenPGP v4 keys, by fingerprint,
+      to sign merge commits, and two root commits (one by SHA-1 commit id,
+      one checked by SHA-512 tree hash) from which verify-commits.py
+      checks the history.
+    cyclonedx: {type: public-key}
+    related: [commit-signatures]
+    match:
+      - {rule: trust-pgp-fingerprint}
+      - {rule: trust-git-commit}
+
+  - id: win-codesign-cert-file
+    kind: certificate
+    name: contrib/windeploy/win-codesign.cert
+    category: trust-anchors
+    builds: [x86_64-w64-mingw32]
+    purpose: >-
+      The three PEM certificates of the Windows code-signing chain that
+      the Guix build attaches to the detached Authenticode signatures, so
+      anyone can rebuild the signed executables.
+    cyclonedx: {certificateFormat: X.509}
+    related: [cert-bitcoin-core-llc, cert-digicert-g4-cs-ca, cert-digicert-g4-root]
+    match:
+      - {rule: trust-pem-block}
+
+  - id: cert-bitcoin-core-llc
+    kind: certificate
+    name: Bitcoin Core Code Signing LLC
+    category: trust-anchors
+    builds: [x86_64-w64-mingw32]
+    purpose: >-
+      The Windows code-signing certificate: RSA-4096, issued by DigiCert's
+      G4 code-signing CA, valid to 2027-05-31.
+    cyclonedx: {subjectName: Bitcoin Core Code Signing LLC,
+                issuerName: DigiCert Trusted G4 Code Signing RSA4096 SHA384 2021 CA1,
+                notValidAfter: "2027-05-31T00:00:00Z", certificateFormat: X.509}
+    # The issuer's signature on it, then its own key, which makes the
+    # Authenticode signatures (codesign-key-windows).
+    related: [x509-rsa-sha256-4096, codesign-key-windows, cert-digicert-g4-cs-ca]
+    match:
+      - {rule: bin-signing-certificate, subject: Bitcoin Core Code Signing LLC}
+
+  - id: cert-digicert-g4-cs-ca
+    kind: certificate
+    name: DigiCert Trusted G4 Code Signing RSA4096 SHA384 2021 CA1
+    category: trust-anchors
+    builds: [x86_64-w64-mingw32]
+    purpose: >-
+      DigiCert's intermediate CA for code signing, RSA-4096 signed with
+      SHA-384, valid to 2036-04-28.
+    cyclonedx: {subjectName: DigiCert Trusted G4 Code Signing RSA4096 SHA384 2021 CA1,
+                issuerName: DigiCert Trusted Root G4, notValidAfter: "2036-04-28T00:00:00Z",
+                certificateFormat: X.509}
+    related: [x509-rsa-sha384-4096, ca-keys-windows, cert-digicert-g4-root]
+    match:
+      - {rule: bin-signing-certificate, subject: DigiCert Trusted G4 Code Signing RSA4096 SHA384 2021 CA1}
+
+  - id: cert-digicert-g4-root
+    kind: certificate
+    name: DigiCert Trusted Root G4
+    category: trust-anchors
+    builds: [x86_64-w64-mingw32]
+    purpose: >-
+      The root of the Windows code-signing chain, RSA-4096, valid to
+      2038-01-15, in Windows' trusted root store.
+    cyclonedx: {subjectName: DigiCert Trusted Root G4, issuerName: DigiCert Trusted Root G4,
+                notValidAfter: "2038-01-15T00:00:00Z", certificateFormat: X.509}
+    related: [x509-rsa-sha384-4096, ca-keys-windows]
+    match:
+      - {rule: bin-signing-certificate, subject: DigiCert Trusted Root G4}
+
+  - id: cert-sectigo-timestamping
+    kind: certificate
+    name: Sectigo Public Time Stamping chain
+    category: trust-anchors
+    builds: [x86_64-w64-mingw32]
+    purpose: >-
+      The chain of the timestamp countersigning the Windows signatures:
+      Sectigo Public Time Stamping Signer R37 (valid to 2037-06-24), CA
+      R41 (to 2041-03-24) and Root R46 (to 2038-01-18), all RSA-4096
+      signed with SHA-384. The R46 in the files is the one cross-signed
+      by USERTrust RSA Certification Authority, valid to 2038-01-18, for
+      Windows installations whose store lacks the self-signed R46; the
+      Windows 11 that checked the signatures built the chain to its own
+      self-signed R46, valid to 2046-03-22
+      (evidence/win64-authenticode-windows.txt). Neither root is in the
+      release's files. The timestamp keeps signatures valid after the
+      signing certificate expires.
+    cyclonedx: {subjectName: Sectigo Public Time Stamping Signer R37,
+                issuerName: Sectigo Public Time Stamping CA R41, notValidAfter: "2037-06-24T00:00:00Z",
+                certificateFormat: X.509}
+    related: [x509-rsa-sha384-4096, ca-keys-windows]
+    match:
+      - {rule: bin-signing-certificate, subject~: "Sectigo Public Time Stamping .*"}
+
+  - id: cert-apple-developer-id
+    kind: certificate
+    name: "Developer ID Application: Bitcoin Core Code Signing Association (YZC7WH3MRU)"
+    category: trust-anchors
+    builds: [x86_64-apple-darwin, arm64-apple-darwin]
+    purpose: >-
+      The macOS code-signing certificate: RSA-2048, issued by Apple's
+      Developer ID Certification Authority, valid to 2027-02-01.
+    cyclonedx: {subjectName: "Developer ID Application: Bitcoin Core Code Signing Association (YZC7WH3MRU)",
+                issuerName: Developer ID Certification Authority, notValidAfter: "2027-02-01T00:00:00Z",
+                certificateFormat: X.509}
+    related: [x509-rsa-sha256-2048, codesign-key-apple, cert-apple-developer-id-ca]
+    match:
+      - {rule: bin-signing-certificate, subject: "Developer ID Application: Bitcoin Core Code Signing Association (YZC7WH3MRU)"}
+
+  - id: cert-apple-developer-id-ca
+    kind: certificate
+    name: Developer ID Certification Authority
+    category: trust-anchors
+    builds: [x86_64-apple-darwin, arm64-apple-darwin]
+    purpose: >-
+      Apple's intermediate CA for Developer ID (the first generation),
+      RSA-2048, valid to 2027-02-01, the same day as the certificate it
+      issued to Bitcoin Core: releases signed after that need a
+      certificate from a newer chain.
+    cyclonedx: {subjectName: Developer ID Certification Authority, issuerName: Apple Root CA,
+                notValidAfter: "2027-02-01T00:00:00Z", certificateFormat: X.509}
+    related: [x509-rsa-sha256-2048, ca-keys-apple, cert-apple-root]
+    match:
+      - {rule: bin-signing-certificate, subject: Developer ID Certification Authority}
+
+  - id: cert-apple-root
+    kind: certificate
+    name: Apple Root CA
+    category: trust-anchors
+    builds: [x86_64-apple-darwin, arm64-apple-darwin]
+    purpose: >-
+      Apple's root, RSA-2048, self-signed with SHA-1 (a root's own
+      signature isn't relied on), valid to 2035-02-09.
+    cyclonedx: {subjectName: Apple Root CA, issuerName: Apple Root CA, notValidAfter: "2035-02-09T00:00:00Z",
+                certificateFormat: X.509}
+    related: [x509-rsa-sha1-2048, ca-keys-apple]
+    match:
+      - {rule: bin-signing-certificate, subject: Apple Root CA}
+
+  - id: cert-apple-timestamping
+    kind: certificate
+    name: Apple Timestamp Certification Authority
+    category: trust-anchors
+    builds: [x86_64-apple-darwin, arm64-apple-darwin]
+    purpose: >-
+      The chain of Apple's timestamps on the macOS signatures: Timestamp
+      Signer ST01 and ST02 (RSA-2048, valid to 2026-11-13, already
+      expired) under Apple Timestamp Certification Authority (RSA-2048,
+      to 2027-04-05).
+    cyclonedx: {subjectName: Apple Timestamp Certification Authority, issuerName: Apple Root CA,
+                notValidAfter: "2027-04-05T00:00:00Z", certificateFormat: X.509}
+    related: [x509-rsa-sha256-2048, ca-keys-apple, cert-apple-root]
+    match:
+      - {rule: bin-signing-certificate, subject~: "Apple Timestamp Certification Authority|Timestamp Signer ST0[12]"}
+
+  # The certificates' signature algorithms (an issuer's signature on each)
+  # and their subjects' public keys, which the certificates above point at.
+  - id: x509-rsa-sha384-4096
+    kind: algorithm
+    name: RSA-PKCS1-1.5-SHA384-4096
+    category: trust-anchors
+    builds: [x86_64-w64-mingw32]
+    purpose: >-
+      The CAs' signatures on the Windows chains' certificates
+      (sha384WithRSAEncryption with RSA-4096 keys): DigiCert Trusted Root
+      G4 on itself and on its code-signing CA, and Sectigo's root, CA and
+      timestamp signer, including USERTrust's cross-signature on Sectigo's
+      root.
+    cyclonedx: {primitive: signature, parameterSetIdentifier: "4096", padding: pkcs1v15, cryptoFunctions: [sign, verify]}
+    match:
+      - {rule: bin-signing-certificate, sigalg: sha384WithRSAEncryption}
+
+  - id: x509-rsa-sha256-4096
+    kind: algorithm
+    name: RSA-PKCS1-1.5-SHA256-4096
+    category: trust-anchors
+    builds: [x86_64-w64-mingw32]
+    purpose: >-
+      DigiCert's code-signing CA's signature on Bitcoin Core Code Signing
+      LLC's certificate (sha256WithRSAEncryption, by the CA's RSA-4096
+      key).
+    cyclonedx: {primitive: signature, parameterSetIdentifier: "4096", padding: pkcs1v15, cryptoFunctions: [sign, verify]}
+    match:
+      - {rule: bin-signing-certificate, sigalg: sha256WithRSAEncryption, key: RSA-4096}
+
+  - id: x509-rsa-sha256-2048
+    kind: algorithm
+    name: RSA-PKCS1-1.5-SHA256-2048
+    category: trust-anchors
+    builds: [x86_64-apple-darwin, arm64-apple-darwin]
+    purpose: >-
+      Apple's CAs' signatures on the macOS chains' certificates
+      (sha256WithRSAEncryption with RSA-2048 keys): Apple Root CA on the
+      Developer ID and Timestamp CAs, which sign the Developer ID
+      certificate and the timestamp signers.
+    cyclonedx: {primitive: signature, parameterSetIdentifier: "2048", padding: pkcs1v15, cryptoFunctions: [sign, verify]}
+    match:
+      - {rule: bin-signing-certificate, sigalg: sha256WithRSAEncryption, key: RSA-2048}
+
+  - id: x509-rsa-sha1-2048
+    kind: algorithm
+    name: RSA-PKCS1-1.5-SHA1-2048
+    category: trust-anchors
+    builds: [x86_64-apple-darwin, arm64-apple-darwin]
+    purpose: >-
+      Apple Root CA's signature on itself (sha1WithRSAEncryption,
+      RSA-2048). macOS trusts the root because it is in its store, not
+      because of this signature.
+    cyclonedx: {primitive: signature, parameterSetIdentifier: "2048", padding: pkcs1v15, cryptoFunctions: [sign, verify]}
+    match:
+      - {rule: bin-signing-certificate, sigalg: sha1WithRSAEncryption}
+
+  - id: codesign-key-windows
+    kind: material
+    name: Bitcoin Core Code Signing LLC's public key
+    category: trust-anchors
+    builds: [x86_64-w64-mingw32]
+    purpose: >-
+      The RSA-4096 public key in Bitcoin Core Code Signing LLC's
+      certificate, which verifies the Authenticode signatures.
+    cyclonedx: {type: public-key, size: 4096}
+    related: [authenticode-signature]
+    match:
+      - {rule: bin-signing-certificate, subject: Bitcoin Core Code Signing LLC}
+
+  - id: ca-keys-windows
+    kind: material
+    name: Windows chains' CA and timestamping keys
+    category: trust-anchors
+    builds: [x86_64-w64-mingw32]
+    purpose: >-
+      The RSA-4096 public keys of DigiCert's root and code-signing CA and
+      of Sectigo's timestamping root, CA and signer, as their
+      certificates in the signed files hold them.
+    cyclonedx: {type: public-key, size: 4096}
+    related: [x509-rsa-sha384-4096]
+    match:
+      - {rule: bin-signing-certificate, subject~: "DigiCert Trusted .*|Sectigo Public Time Stamping .*"}
+
+  - id: codesign-key-apple
+    kind: material
+    name: Developer ID Application public key
+    category: trust-anchors
+    builds: [x86_64-apple-darwin, arm64-apple-darwin]
+    purpose: >-
+      The RSA-2048 public key in the Bitcoin Core Code Signing
+      Association's Developer ID certificate, which verifies the macOS
+      code signatures.
+    cyclonedx: {type: public-key, size: 2048}
+    related: [apple-code-signature]
+    match:
+      - {rule: bin-signing-certificate, subject: "Developer ID Application: Bitcoin Core Code Signing Association (YZC7WH3MRU)"}
+
+  - id: ca-keys-apple
+    kind: material
+    name: macOS chains' CA and timestamping keys
+    category: trust-anchors
+    builds: [x86_64-apple-darwin, arm64-apple-darwin]
+    purpose: >-
+      The RSA-2048 public keys of Apple Root CA, the Developer ID and
+      Timestamp CAs and the timestamp signers ST01 and ST02, as their
+      certificates in the signed files hold them.
+    cyclonedx: {type: public-key, size: 2048}
+    related: [x509-rsa-sha256-2048]
+    match:
+      - {rule: bin-signing-certificate, subject~: "Apple Root CA|Developer ID Certification Authority|Apple Timestamp Certification Authority|Timestamp Signer ST0[12]"}
+
+  # ── Supply chain ─────────────────────────────────────────────────────────
+  - id: release-sha256sums
+    kind: algorithm
+    name: SHA-256
+    category: supply-chain
+    purpose: >-
+      SHA256SUMS lists the SHA-256 of every artifact of the release; all
+      28 matched the downloaded files. Linux binaries carry no signature
+      of their own, so this list, signed by the builders, is how their
+      integrity is checked (contrib/verify-binaries does both steps).
+    cyclonedx: {cryptoFunctions: [digest, verify]}
+    match:
+      - {rule: rel-checksum-file}
+      - {rule: rel-artifact-checksum}
+      - {rule: rel-checksum-coverage}
+      - {rule: sh-hash-tool}
+      - {rule: guix-release-tool, tool: sha256sum}
+      - {rule: py-hashlib, path: contrib/verify-binaries/verify.py}
+      - {rule: py-crypto-import, path: contrib/verify-binaries/verify.py}
+      - {rule: py-crypto-names, path: contrib/verify-binaries/verify.py, name~: "files_to_hash|files_to_hashes|hashes_to_verify|hash_calculated|verify_binary_hashes|verify_binaries_handler|verify_published_handler"}
+      - {rule: bin-no-code-signature}
+
+  - id: release-pgp-signatures
+    kind: algorithm
+    name: RSA-PKCS1-1.5-SHA256
+    category: supply-chain
+    purpose: >-
+      Detached OpenPGP v4 signatures over SHA256SUMS by the builders who
+      reproduced the release with Guix (8 for v32.1: seven RSA-4096 keys,
+      one RSA-3072), each with a SHA-256 digest. guix-attest makes them,
+      guix-verify and verify-binaries check them. A builder's key can
+      also hold smaller signing subkeys: Oliver Gugger's has an RSA-2048
+      one, expired in 2021, which GnuPG still accepts for a signature
+      dated before then, and verify-binaries counts such a signature as
+      good, with a warning (evidence/expired-subkey-test.txt).
+    cyclonedx: {primitive: signature, parameterSetIdentifier: "RSA-4096 and RSA-3072 (RSA-2048 subkey accepted)",
+                cryptoFunctions: [sign, verify]}
+    match:
+      - {rule: rel-openpgp-signature, subject: SHA256SUMS}
+      - {rule: rel-signature-count}
+      - {rule: guix-release-tool, tool~: "\\$\\{GPG\\}|gpg", path~: "contrib/guix/guix-(attest|verify)"}
+      - {rule: py-signing-tool-call, tool: gpg}
+      - {rule: py-crypto-names, path: contrib/verify-binaries/verify.py, name~: "SIGNATUREFILENAME|verify_with_gpg|verify_shasums_signature"}
+
+  - id: builder-pgp-keys
+    kind: material
+    name: Builders' PGP keys
+    category: supply-chain
+    purpose: >-
+      The OpenPGP keys of the builders who signed SHA256SUMS: seven
+      RSA-4096 and one RSA-3072, identified by v4 (SHA-1) fingerprints;
+      one also holds an expired RSA-2048 signing subkey. Users should take
+      them from the guix.sigs repository (builder-keys/): keys.openpgp.org,
+      verify-binaries' default key server, has an older copy of Ben
+      Carman's key that says it expired on 2023-01-04 (provenance.md).
+    cyclonedx: {type: public-key}
+    related: [release-pgp-signatures]
+    match:
+      - {rule: rel-openpgp-signature, subject: SHA256SUMS}
+
+  - id: commit-signatures
+    kind: algorithm
+    name: RSA-PKCS1-1.5-SHA256-4096
+    category: supply-chain
+    builds: none
+    purpose: >-
+      The signed v32.1 tag and merge commit (OpenPGP v4, RSA-4096,
+      SHA-256), whose messages also carry a SHA-512 hash of the whole
+      tree (Tree-SHA512), so the source doesn't rest on git's SHA-1
+      alone. contrib/verify-commits checks every merge's signature and
+      tree hash against the maintainers' keys.
+    cyclonedx: {primitive: signature, cryptoFunctions: [sign, verify]}
+    match:
+      - {rule: rel-openpgp-signature, subject~: "tag|commit"}
+      - {rule: rel-tree-sha512}
+      - {rule: sh-signature-tool, path: contrib/verify-commits/gpg.sh}
+      - {rule: guix-release-tool, path: contrib/verify-commits/gpg.sh}
+      - {rule: config-crypto-words, path: contrib/verify-commits/gpg.sh}
+      - {rule: py-hashlib, path: contrib/verify-commits/verify-commits.py}
+      - {rule: py-crypto-import, path: contrib/verify-commits/verify-commits.py}
+      - {rule: py-crypto-names, path: contrib/verify-commits/verify-commits.py}
+
+  - id: git-sha1
+    kind: algorithm
+    name: SHA-1
+    category: supply-chain
+    purpose: >-
+      Git's object ids in the Bitcoin repository, which uses the SHA-1
+      object format: commits, trees and blobs are named and linked by
+      SHA-1 (with git's collision detection), and the tag points at a
+      commit by its SHA-1. Guix and dependency sources pinned by git
+      commit are named the same way.
+    cyclonedx: {cryptoFunctions: [digest]}
+    weaknesses:
+      - id: git-sha1-collisions
+        text: >-
+          SHA-1 collisions are practical. Tree-SHA512 lines and signed
+          commits protect the release's source; git commits pinned
+          elsewhere rest on SHA-1 with collision detection.
+        cwe: 328
+    match:
+      - {rule: rel-git-object-format}
+      - {rule: guix-git-source}
+      - {rule: guix-pinned-revision}
+
+  - id: depends-source-hashes
+    kind: algorithm
+    name: SHA-256
+    category: supply-chain
+    purpose: >-
+      Every dependency the release builds from source is pinned by
+      SHA-256 (depends/packages/*.mk, Guix's manifests in nix-base32),
+      and fetched over HTTPS from its upstream or from
+      bitcoincore.org/depends-sources; a download that doesn't match is
+      refused. Guix itself is pinned to a commit.
+    cyclonedx: {cryptoFunctions: [digest, verify]}
+    match:
+      - {rule: mk-source-hash}
+      - {rule: mk-download-url}
+      - {rule: guix-source-hash}
+
+  - id: authenticode-signature
+    kind: algorithm
+    name: RSA-PKCS1-1.5-SHA256-4096
+    category: supply-chain
+    builds: [x86_64-w64-mingw32]
+    purpose: >-
+      Authenticode signatures on the installer and on every executable in
+      bitcoin-32.1-win64.zip: a SHA-256 digest of the file, signed with
+      RSA-4096 by the Bitcoin Core Code Signing LLC certificate, with a
+      Sectigo timestamp as a PKCS#9 countersignature (SHA-384, RSA).
+      Windows found all nine signatures valid, chains included
+      (Get-AuthenticodeSignature, evidence/win64-authenticode-windows.txt).
+      The executables packed inside the installer aren't signed: they are
+      the unsigned builds, byte for byte, as codesign.sh signs only the
+      installer and the zip's executables. osslsigncode attaches the
+      detached signatures in the Guix build
+      (contrib/guix/libexec/codesign.sh).
+    cyclonedx: {primitive: signature, cryptoFunctions: [sign, verify]}
+    weaknesses:
+      - id: installed-executables-unsigned
+        text: >-
+          The installer is signed, but the executables it installs carry
+          no signature, so once installed they can't be checked against
+          the publisher's certificate as the zip's executables can.
+    match:
+      - {rule: bin-authenticode}
+      - {rule: bin-signature-timestamp, host: x86_64-w64-mingw32}
+      - {rule: guix-release-tool, tool: osslsigncode}
+      - {rule: config-crypto-words, path~: "contrib/windeploy/detached-sig-create\\.sh|contrib/guix/libexec/codesign\\.sh"}
+
+  - id: apple-code-signature
+    kind: algorithm
+    name: RSA-PKCS1-1.5-SHA256-2048
+    category: supply-chain
+    builds: [x86_64-apple-darwin, arm64-apple-darwin]
+    purpose: >-
+      macOS code signatures on every executable: a CodeDirectory (version
+      0x20500, hardened runtime) of SHA-256 page hashes, in a CMS
+      signature with SHA-256 and RSA-2048 by the Developer ID
+      Application certificate, with an Apple timestamp. signapple
+      attaches the detached signatures in the Guix build; macdeployqtplus
+      signs ad hoc for local builds. Qt reads the app's own signature to
+      learn whether it is sandboxed.
+    cyclonedx: {primitive: signature, cryptoFunctions: [sign, verify]}
+    weaknesses:
+      - id: apple-timestamp-sha1
+        text: >-
+          Apple's timestamp tokens on these signatures are signed with a
+          SHA-1 digest (Timestamp Signer ST01 and ST02). It is Apple's
+          service; the code signature itself uses SHA-256.
+        cwe: 328
+    match:
+      - {rule: bin-macho-cms}
+      - {rule: bin-macho-code-directory}
+      - {rule: bin-signature-timestamp, host~: ".*-apple-darwin"}
+      - {rule: guix-release-tool, tool: signapple}
+      - {rule: py-signing-tool-call, tool: codesign}
+      - {rule: py-crypto-names, path: contrib/macdeploy/macdeployqtplus}
+      # codesign.sh's words are all in its Windows branch (authenticode-signature).
+      - {rule: config-crypto-words, path: contrib/macdeploy/detached-sig-create.sh}
+      - {rule: bin-import-crypto-function, fn~: "SecStaticCode.*"}
+      - {rule: bin-import-crypto-library, lib: /System/Library/Frameworks/Security.framework/Versions/A/Security}
+      - {rule: bin-import-library, lib: /System/Library/Frameworks/Security.framework/Versions/A/Security}
+
+  - id: nsis-crc32
+    kind: algorithm
+    name: CRC-32
+    category: supply-chain
+    builds: [x86_64-w64-mingw32]
+    purpose: >-
+      The Windows installer checks its own payload with CRC-32 before
+      installing (CRCCheck force), which catches corruption, not
+      tampering; Authenticode covers that.
+    cyclonedx: {primitive: other, cryptoFunctions: [digest]}
+    match:
+      - {rule: nsis-crc-check}
+
+  # ── Local interfaces ─────────────────────────────────────────────────────
+  - id: zmq-null
+    kind: protocol
+    name: ZMTP NULL mechanism
+    category: local-interfaces
+    purpose: >-
+      The ZeroMQ notifications (-zmqpub*) are published with the NULL
+      security mechanism: no authentication and no encryption. libzmq is
+      built without CURVE and libsodium, so nothing stronger is available;
+      the endpoints are for trusted hosts.
+    cyclonedx: {type: other, version: "3.1"}
+    weaknesses:
+      - id: zmq-cleartext
+        text: >-
+          Anyone who can reach a ZMQ endpoint can subscribe; bind it to
+          localhost or a trusted network.
+        cwe: 306
+    match:
+      - {rule: bin-zmq-security, mechanism: "null"}
+
+  - id: external-signer
+    kind: protocol
+    name: External signer (HWI)
+    category: local-interfaces
+    purpose: >-
+      With -signer, the wallet asks a separate program (usually HWI and a
+      hardware wallet) for descriptors and to sign PSBTs; keys stay on
+      the device. The program runs locally, with no authentication beyond
+      the path the user configured.
+    cyclonedx: {type: other}
+    related: [psbt]
+    match:
+      - {rule: c-crypto-include, header: wallet/external_signer_scriptpubkeyman.h}
+      - {rule: bin-btc-class, api: ExternalSignerScriptPubKeyMan}
+
+  # ── Third-party ──────────────────────────────────────────────────────────
+  - id: qt-random
+    kind: algorithm
+    name: QRandomGenerator
+    category: third-party
+    purpose: >-
+      Qt's random generator in the GUI, seeded from the OS (RtlGenRandom,
+      SystemFunction036, on Windows). Bitcoin Core's own code doesn't use
+      it.
+    cyclonedx: {primitive: drbg, cryptoFunctions: [generate]}
+    match:
+      - {rule: bin-qt-crypto, api~: "QRandomGenerator|QRandomGenerator64"}
+      - {rule: bin-import-os-random, fn: SystemFunction036}
+
+  - id: qt-cryptographic-hash
+    kind: algorithm
+    name: QCryptographicHash
+    category: third-party
+    builds: [x86_64-w64-mingw32]
+    purpose: >-
+      Qt's hash and HMAC classes (QCryptographicHash,
+      QMessageAuthenticationCode), compiled into the Windows GUI with
+      MD4, MD5, SHA-1, SHA-2 (RFC 6234's code), SHA-3 and Keccak, and
+      BLAKE2b and BLAKE2s, as the Windows debug file's symbols show; Qt
+      uses them internally (caches, name-based UUIDs). Bitcoin Core's own
+      code doesn't call them. The Linux debug files name the class's
+      source file but hold none of its functions or hash code, so the
+      linker dropped it there; the stripped macOS executables can't say.
+    cyclonedx: {primitive: hash, cryptoFunctions: [digest]}
+    match:
+      - {rule: bin-qt-crypto, api~: "QCryptographicHash|QMessageAuthenticationCode"}
+      - {rule: bin-crypto-word, word~: "md4|md5|blake2|sha224|sha384"}
+
+  - id: sqlite-randomness
+    kind: algorithm
+    name: SQLite PRNG
+    category: third-party
+    purpose: >-
+      SQLite's own generator (sqlite3_randomness, an RC4-like stream
+      seeded from /dev/urandom or the Windows RNG), for temporary file
+      names and row ids in wallet databases. Nothing secret depends on it.
+    cyclonedx: {primitive: drbg, cryptoFunctions: [generate]}
+    match:
+      - {rule: bin-sqlite-random}
+
+libraries:
+  - id: libsecp256k1
+    name: libsecp256k1
+    version: 0.8.1
+    purl: pkg:github/bitcoin-core/secp256k1@0.8.1
+    composition: complete
+    references:
+      - type: vcs
+        url: https://github.com/bitcoin-core/secp256k1
+        comment: The git subtree at src/secp256k1, split from commit a7f264373e5b187536c21e434f632b571b3ab178.
+    purpose: >-
+      Bitcoin Core's elliptic curve library, vendored in src/secp256k1 and
+      built statically with the ecdh module off and recovery and musig on
+      (cmake/secp256k1.cmake); extrakeys, schnorrsig, ellswift and
+      silentpayments are on by default. Constant-time signing, with
+      context randomization against side channels; assembly on x86_64.
+    provides: [ecdsa-verify, schnorr-verify, ecdsa-sign, schnorr-sign, musig2, message-signing, ellswift-ecdh,
+               secp256k1-private-keys, secp256k1-public-keys]
+    match:
+      - {rule: c-secp256k1-api, fn~: "secp256k1_(?!silentpayments|ecdh).*"}
+      - {rule: c-crypto-include, path: src/secp256k1/, header~: "(?!.*(silentpayments|ecdh)).*"}
+      - {rule: c-crypto-include, header~: "secp256k1(_\\w+)?\\.h", path~: "src/(?!secp256k1/).*"}
+      - {rule: c-const-secp256k1}
+      - {rule: c-const-sha256, path: src/secp256k1/src/hash_impl.h}
+      - {rule: c-secp256k1-call, fn: secp256k1_selftest}
+      - {rule: cmake-crypto-option-set, opt~: "SECP256K1_(ASM|ECMULT_WINDOW_SIZE|ECMULT_GEN_KB)"}
+      - {rule: cmake-crypto-option-default, opt~: "SECP256K1_(USE_EXTERNAL_DEFAULT_CALLBACKS|EXPERIMENTAL)"}
+      - {rule: bin-secp256k1-core}
+      - {rule: bin-const-secp256k1-g}
+
+  - id: ctaes
+    name: ctaes
+    # ctaes has no releases: its version is the commit the subtree was
+    # split from.
+    version: 003a4acfc273932ab8c2e276cde3b4f3541012dd
+    purl: pkg:github/bitcoin-core/ctaes@003a4acfc273932ab8c2e276cde3b4f3541012dd
+    composition: complete
+    references:
+      - type: vcs
+        url: https://github.com/bitcoin-core/ctaes
+        comment: The git subtree at src/crypto/ctaes.
+    purpose: >-
+      Pieter Wuille's constant-time AES (src/crypto/ctaes), behind
+      Bitcoin Core's AES-256 for wallet encryption. Its functions are
+      named AES_*, like OpenSSL's, but it has no OpenSSL code.
+    provides: [wallet-aes]
+    match:
+      - {rule: c-openssl, path: src/crypto/ctaes/ctaes.c}
+
+  - id: leveldb
+    name: LevelDB
+    version: "1.22"
+    # Bitcoin Core's fork of Google's LevelDB, at the commit its subtree
+    # was split from.
+    purl: pkg:github/bitcoin-core/leveldb-subtree@13da2d6758396bd21bf76ca76f514700f82b2a62
+    purpose: >-
+      The key-value store of the block index, the chainstate and the
+      indexes, vendored in src/leveldb; checksums every block with
+      CRC-32C, which it computes with Google's crc32c library
+      (google-crc32c). Its own hash (util/hash.cc) and Random are not
+      cryptographic.
+    depends_on: [google-crc32c]
+    composition: complete
+    references:
+      - type: vcs
+        url: https://github.com/bitcoin-core/leveldb-subtree
+        comment: The git subtree at src/leveldb (branch bitcoin-fork); upstream is https://github.com/google/leveldb.
+    match:
+      - {rule: c-const-crc, path: src/leveldb/util/crc32c.cc}
+
+  - id: google-crc32c
+    name: crc32c
+    version: 1.1.0
+    purl: pkg:github/google/crc32c@1.1.0
+    purpose: Google's CRC-32C library, vendored in src/crc32c, with SSE4.2 and ARMv8 CRC code paths, for LevelDB.
+    provides: [crc32c]
+    composition: complete
+    references:
+      - type: vcs
+        url: https://github.com/bitcoin-core/crc32c-subtree
+        comment: The git subtree at src/crc32c (branch bitcoin-fork), split from commit efb8ea04e4a5b6a18dc4bc1908fd1cb2dcefb585.
+    match:
+      - {rule: c-const-crc, path: src/crc32c/src/crc32c_portable.cc}
+      - {rule: cmake-crypto-isa-flags, path: cmake/crc32c.cmake}
+
+  - id: minisketch
+    name: minisketch
+    version: 0.0.1
+    purl: pkg:github/bitcoin-core/minisketch@0.0.1
+    composition: complete
+    references:
+      - type: vcs
+        url: https://github.com/bitcoin-core/minisketch
+        comment: The git subtree at src/minisketch, split from commit 4a179c61e3cbe3ac2b3c027764ce8eb5183155e1.
+    purpose: >-
+      BCH-based set reconciliation for Erlay (BIP330), vendored in
+      src/minisketch. It randomizes each sketch's field basis with
+      std::random_device and SipHash; Erlay is off by default and
+      debug-only in this release.
+    match:
+      - {rule: cmake-crypto-isa-flags, var~: "CLMUL_CXXFLAGS|CMAKE_REQUIRED_FLAGS", path~: "cmake/minisketch\\.cmake|src/minisketch/.*"}
+
+  - id: qt
+    name: Qt
+    version: 6.8.4
+    purl: pkg:generic/qt@6.8.4
+    purpose: >-
+      The GUI toolkit (bitcoin-qt, bitcoin-gui), built from source by
+      depends without OpenSSL, Schannel, Secure Transport, GSSAPI, HTTP,
+      network proxies and SOCKS5, so it has no TLS. Its zlib's CRC-32
+      table is in the GUI executables.
+    provides: [qt-random, qt-cryptographic-hash]
+    # On Linux, also FreeType and fontconfig, which the GUI loads from the
+    # system; its own zlib, PCRE2 and HarfBuzz are built into it.
+    depends_on: [libxcb, libxkbcommon]
+    composition: incomplete
+    references:
+      - type: source-distribution
+        url: https://download.qt.io/archive/qt/6.8/6.8.4/submodules/qtbase-everywhere-opensource-src-6.8.4.tar.xz
+        sha256: 532dfbf3fa3cbc68fa37441ea9e81c5009da044eaecda78ffaeafd8bd125532f
+        comment: qtbase, as depends/packages/qt_details.mk pins it.
+    match:
+      - {rule: mk-crypto-config-opt, path~: "depends/packages/(native_)?qt\\.mk"}
+      - {rule: bin-qt-crypto}
+      - {rule: bin-const-crc32-table}
+      - {rule: bin-crypto-word, word: crc32}
+
+  - id: zeromq
+    name: ZeroMQ
+    version: 4.3.5
+    purl: pkg:generic/zeromq@4.3.5
+    composition: complete
+    references:
+      - type: source-distribution
+        url: https://github.com/zeromq/libzmq/releases/download/v4.3.5/zeromq-4.3.5.tar.gz
+        sha256: 6653ef5910f17954861fe72332e68b03ca6e4d9c7160eb3a8de5a5a913bfab43
+        comment: As depends/packages/zeromq.mk pins it.
+    purpose: >-
+      libzmq for -zmqpub notifications, built by depends without
+      libsodium and without the CURVE mechanism. A depends patch
+      (builtin_sha1.patch) leaves out libzmq's bundled SHA-1, which only
+      its WebSocket transport uses, and that transport isn't built.
+    provides: [zmq-null]
+    match:
+      - {rule: mk-crypto-config-opt, path: depends/packages/zeromq.mk}
+      - {rule: config-crypto-words, path: depends/patches/zeromq/builtin_sha1.patch}
+      - {rule: bin-zmq-security, mechanism: "null"}
+
+  - id: capnp
+    name: Cap'n Proto
+    version: 1.5.0
+    purl: pkg:generic/capnproto@1.5.0
+    composition: complete
+    references:
+      - type: source-distribution
+        url: https://capnproto.org/capnproto-cxx-1.5.0.tar.gz
+        sha256: 77dbc13ca82d9c87ddb4581dd49559d45b63096433d3dadea08b7f31b360a5ba
+        comment: As depends/packages/native_capnp.mk pins it, built without OpenSSL and zlib.
+    builds: [x86_64-linux-gnu, aarch64-linux-gnu, arm-linux-gnueabihf, riscv64-linux-gnu, powerpc64-linux-gnu,
+             x86_64-apple-darwin, arm64-apple-darwin]
+    purpose: >-
+      Serialization and RPC for the multiprocess binaries (bitcoin-node,
+      bitcoin-gui) over local Unix sockets, built without OpenSSL, so
+      KJ's TLS is absent.
+    match:
+      - {rule: mk-crypto-config-opt, path~: "depends/packages/(native_)?capnp\\.mk"}
+
+  - id: sqlite
+    name: SQLite
+    version: 3.50.4
+    purl: pkg:generic/sqlite@3.50.4
+    purpose: The wallet database. It has no encryption; the wallet encrypts its private keys itself.
+    composition: complete
+    references:
+      - type: source-distribution
+        url: https://sqlite.org/2025/sqlite-autoconf-3500400.tar.gz
+        sha256: a3db587a1b92ee5ddac2f66b3edb41b26f9c867275782d46c3a088977d6a5b18
+        comment: As depends/packages/sqlite.mk pins it.
+    provides: [sqlite-randomness]
+    match:
+      - {rule: bin-sqlite-random}
+
+  # Libraries without cryptography, listed so the inventory of what ships
+  # is complete. fontconfig, FreeType and expat, which depends also builds,
+  # aren't here: the Linux GUI loads the system's fontconfig and FreeType
+  # at run time (they are among its imported libraries), and expat comes
+  # with them; none of their code is in the release's binaries.
+  - id: boost
+    name: Boost
+    version: 1.91.0
+    purl: pkg:generic/boost@1.91.0
+    composition: complete
+    references:
+      - type: source-distribution
+        url: https://github.com/boostorg/boost/releases/download/boost-1.91.0-1/boost-1.91.0-1-cmake.tar.gz
+        sha256: 8a82bd11a720c70923806c36ee5c26dbd2d630c1eaa1d8fad9a7bd5529908a26
+        comment: As depends/packages/boost.mk pins it.
+    purpose: >-
+      Header-only Boost compiled into the binaries: Boost.MultiIndex, for
+      the mempool's indexes. No cryptography: its hash functions are for
+      hash tables.
+
+  - id: qrencode
+    name: libqrencode
+    version: 4.1.1
+    purl: pkg:generic/qrencode@4.1.1
+    composition: complete
+    references:
+      - type: source-distribution
+        url: https://fukuchi.org/works/qrencode/qrencode-4.1.1.tar.gz
+        sha256: da448ed4f52aba6bcb0cd48cac0dd51b8692bccc4cd127431402fca6f8171e8e
+        comment: As depends/packages/qrencode.mk pins it, built without libpng and iconv.
+    purpose: >-
+      QR codes for payment requests in the GUI, linked statically. No
+      cryptography: its error correction is a Reed-Solomon code.
+
+  - id: libxcb
+    name: libxcb, xcb-util and libXau
+    version: 1.17.0
+    purl: pkg:generic/libxcb@1.17.0
+    builds: [x86_64-linux-gnu, aarch64-linux-gnu, arm-linux-gnueabihf, riscv64-linux-gnu, powerpc64-linux-gnu]
+    composition: complete
+    references:
+      - type: source-distribution
+        url: https://xcb.freedesktop.org/dist/libxcb-1.17.0.tar.gz
+        sha256: 2c69287424c9e2128cb47ffe92171e10417041ec2963bceafb65cb3fcf8f0b85
+        comment: As depends/packages/libxcb.mk pins it.
+      - type: source-distribution
+        url: https://xorg.freedesktop.org/releases/individual/lib/libXau-1.0.12.tar.gz
+        sha256: 2402dd938da4d0a332349ab3d3586606175e19cb32cb9fe013c19f1dc922dcee
+        comment: libXau, as depends/packages/libXau.mk pins it.
+    purpose: >-
+      The Linux GUI's connection to the X server, linked statically with
+      the xcb-util libraries (0.3.10 to 0.4.2) and libXau 1.0.12. It
+      authenticates to the X server with MIT-MAGIC-COOKIE-1: a shared
+      secret that libXau reads from ~/.Xauthority and libxcb sends as it
+      is. XDM-AUTHORIZATION-1, which uses DES, isn't built (depends has no
+      libXdmcp), and the debug symbols show no XDM code. No cryptography.
+
+  - id: libxkbcommon
+    name: libxkbcommon
+    version: 0.8.4
+    purl: pkg:generic/libxkbcommon@0.8.4
+    builds: [x86_64-linux-gnu, aarch64-linux-gnu, arm-linux-gnueabihf, riscv64-linux-gnu, powerpc64-linux-gnu]
+    purpose: The Linux GUI's keyboard handling, linked statically. No cryptography.
+    depends_on: [libxcb]
+    composition: complete
+    references:
+      - type: source-distribution
+        url: https://xkbcommon.org/download/libxkbcommon-0.8.4.tar.xz
+        sha256: 60ddcff932b7fd352752d51a5c4f04f3d0403230a584df9a2e0d5ed87c486c8b
+        comment: As depends/packages/libxkbcommon.mk pins it.
+
+  # Bitcoin Core's own libraries, built from its tree, without
+  # cryptography of their own.
+  - id: libmultiprocess
+    name: libmultiprocess
+    version: "13.0"
+    purl: pkg:github/bitcoin-core/libmultiprocess@e8de5c7b68e0ae21c94ae92aa22e5c3b213f9c12
+    builds: [x86_64-linux-gnu, aarch64-linux-gnu, arm-linux-gnueabihf, riscv64-linux-gnu, powerpc64-linux-gnu,
+             x86_64-apple-darwin, arm64-apple-darwin]
+    purpose: >-
+      Cap'n Proto interprocess calls for the multiprocess binaries
+      (bitcoin-node, bitcoin-gui), vendored in src/ipc/libmultiprocess;
+      its version is MP_MAJOR_VERSION and MP_MINOR_VERSION in
+      include/mp/version.h. It authenticates nothing and encrypts nothing:
+      its peers are the node's own processes, over local sockets.
+    depends_on: [capnp]
+    composition: complete
+    references:
+      - type: vcs
+        url: https://github.com/bitcoin-core/libmultiprocess
+        comment: The git subtree at src/ipc/libmultiprocess, split from commit e8de5c7b68e0ae21c94ae92aa22e5c3b213f9c12.
+
+  - id: univalue
+    name: UniValue
+    purpose: >-
+      The JSON library of the RPC interface and the REST server, in
+      src/univalue. Bitcoin Core maintains it in its own tree, no longer
+      as a subtree, so it has no version or package of its own: it is
+      Bitcoin Core's code at the commit the CBOM describes. No
+      cryptography.
+    composition: complete
+
+  - id: gcc-runtime
+    name: GCC runtime (libssp, libstdc++, MinGW-w64 CRT)
+    # GCC's version, from the "GCC: (GNU) 14.3.0" strings in the Windows
+    # executables; Guix's manifest (contrib/guix/manifest_build.scm) picks
+    # gcc-14. The executables don't record the MinGW-w64 CRT's version.
+    version: 14.3.0
+    cpe: "cpe:2.3:a:gnu:gcc:14.3.0:*:*:*:*:*:*:*"
+    builds: [x86_64-w64-mingw32]
+    purpose: >-
+      The toolchain's runtime, linked statically on Windows: libssp's
+      stack-protector setup seeds its canary from CryptGenRandom.
+    provides: [stack-canary-seed]
+    match:
+      - {rule: bin-import-crypto-function, fn~: "CryptAcquireContextA|CryptReleaseContext"}
+
+false_positives:
+  - match:
+      - {rule: cpp-btc-hash-function, api: Hash, path: src/leveldb/}
+      - {rule: c-crypto-include, header: util/hash.h, path: src/leveldb/}
+      - {rule: c-crypto-include, header: util/random.h, path: src/leveldb/}
+    reason: >-
+      LevelDB's own non-cryptographic hash (a Murmur-like function for its
+      cache and Bloom filter) and Random (a Lehmer generator for skip
+      lists); nothing secret depends on them.
+  - match:
+      - {rule: cpp-btc-hash-function, api: Hash, path~: "src/(crypto/siphash\\.h|kernel/bitcoinkernel_wrapper\\.h|script/miniscript\\.h)"}
+    reason: >-
+      Methods named Hash: SipHash's fixed-width overloads (counted with
+      SipHash's classes), the kernel API wrapper's accessor, and
+      miniscript's hash-node type.
+  - match:
+      - {rule: c-weak-random, api: rand, path: src/random.h}
+    reason: RandomMixin::rand(), a method of Bitcoin Core's own generators, not the C library's rand().
+  - match:
+      - {rule: cpp-btc-key-operation, api: Verify, path: src/wallet/sqlite.cpp}
+    reason: Checks the wallet database's integrity (PRAGMA integrity_check), not a signature.
+  - match:
+      - {rule: cpp-btc-key-operation, api: SetSeed, path: src/minisketch/src/minisketch.cpp}
+    reason: Sets the seed of a minisketch's basis randomization; Erlay, which uses it, is unused (see unused).
+  - match:
+      - {rule: c-crypto-include, header~: "crypto/common\\.h|crypto/hex_base\\.h|util/hash_type\\.h|index/db_key\\.h|index/txindex_key\\.h|boost/multi_index/.*|bech32\\.h"}
+    reason: >-
+      Headers with no cryptography: byte-order helpers (crypto/common.h),
+      hex encoding, the typed wrapper of a hash value, index key layouts,
+      Boost's hash tables, and Bech32's BCH checksum, which detects typing
+      errors in addresses.
+  - match:
+      - {rule: py-crypto-names, path~: "contrib/(linearize/linearize-hashes\\.py|utxo-tools/utxo_to_sqlite\\.py|message-capture/message-capture-parser\\.py|zmq/zmq_sub\\.py|signet/getcoins\\.py)"}
+    reason: >-
+      Names of hash values a contrib tool fetches, stores or prints, such
+      as block hashes and prevout hashes; the tool computes no hash.
+  - match:
+      - {rule: config-crypto-words, path: depends/patches/capnp/macos_accept_dead_socket.patch, word: signatures}
+    reason: A patch to Cap'n Proto's socket handling; "signatures" are function signatures.
+  - match:
+      - {rule: py-random-module}
+    reason: >-
+      Python's random module in developer tools (asmap encoding tests,
+      the headers-sync parameter simulation, seed list shuffling), where
+      nothing needs unpredictability.
+  - match:
+      - {rule: bin-crypto-word, word: crypt}
+    reason: >-
+      The substring of names such as ChaCha20Aligned::Crypt, CCrypter and
+      ScriptPubKeyMan::Encrypt, which other assets account for by their
+      class and function names.
+  - match:
+      - {rule: bin-crypto-word, word: rsa}
+    reason: D3DKEYEXCHANGE_RSAES_OAEP, a Direct3D constant's name in the Windows GUI, not RSA code.
+  - match:
+      - {rule: bin-import-library, lib~: "(?!bcrypt\\.dll|ADVAPI32\\.dll|libc\\.so\\.6|/usr/lib/libSystem\\.B\\.dylib|/System/Library/Frameworks/Security\\.framework/Versions/A/Security$).*"}
+    reason: >-
+      System libraries the executables link for threads, maths, sockets,
+      fonts, graphics and the GUI; none provides cryptography Bitcoin Core
+      uses.
+
+unused:
+  - match:
+      - {rule: cmake-crypto-option-set, opt: SECP256K1_ENABLE_MODULE_ECDH}
+      - {rule: cmake-crypto-option-default, opt: SECP256K1_ENABLE_MODULE_ECDH}
+      - {rule: c-secp256k1-module, module: ECDH}
+      - {rule: c-secp256k1-api, fn~: "secp256k1_ecdh.*"}
+      - {rule: c-crypto-include, path: src/secp256k1/, header~: ".*secp256k1_ecdh\\.h"}
+    reason: >-
+      libsecp256k1's ecdh module: in its source, but Bitcoin Core's build
+      switches it off (cmake/secp256k1.cmake). BIP324's ECDH uses the
+      ellswift module's own XDH.
+  - match:
+      - {rule: cmake-crypto-option-default, opt: SECP256K1_ENABLE_MODULE_SILENTPAYMENTS}
+      - {rule: c-secp256k1-module, module: SILENTPAYMENTS}
+      - {rule: c-secp256k1-api, fn~: "secp256k1_silentpayments.*"}
+      - {rule: c-crypto-include, path: src/secp256k1/, header~: ".*secp256k1_silentpayments\\.h"}
+      - {rule: bin-secp256k1-module, module: silentpayments}
+    reason: >-
+      libsecp256k1's silentpayments module (BIP352): on by default, so
+      compiled into every build, but Bitcoin Core v32.1 calls none of its
+      functions.
+  - match:
+      - {rule: bin-zmq-security, mechanism: plain}
+    reason: >-
+      ZeroMQ's PLAIN mechanism (a clear-text user name and password) is in
+      libzmq, but Bitcoin Core never configures it; its sockets use NULL.
+  - match:
+      - {rule: cpp-btc-tagged-hash, tag: RECON_STATIC_SALT}
+      - {rule: bin-str-tagged-hash, tag: Tx Relay Salting}
+      - {rule: c-weak-random, api: std::random_device}
+      - {rule: c-crypto-include, header: random, path: src/minisketch/}
+      - {rule: c-const-siphash, path: src/minisketch/src/int_utils.h}
+      - {rule: bin-import-os-random, fn: getentropy, host~: ".*-linux-gnu.*"}
+    reason: >-
+      Erlay (BIP330) transaction reconciliation: salted short ids (tagged
+      hash "Tx Relay Salting", then SipHash) and minisketch, whose sketches
+      draw their basis from std::random_device (getentropy on Linux) and
+      expand it with SipHash. It runs only with -txreconciliation, a
+      debug-only option that is off by default.

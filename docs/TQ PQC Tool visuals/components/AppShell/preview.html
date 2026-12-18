@@ -1,0 +1,43 @@
+<!-- @dsCard group="Layout" height=120 subtitle="App bar + timeline rail" -->
+<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><title>AppShell — preview</title></head>
+<body>
+<header class="tq-appbar">
+  <img class="tq-logo" src="/_blob/e547745dc1b88fbd38fc06e2e6be346a" alt="">
+  <span class="tq-wordmark">Transilvania Quantum</span>
+  <span class="tq-sep"></span>
+  <span class="tq-brand">CBOM Explorer</span>
+  <span class="tq-crumb">Banca Exemplu · <b>Core banking</b> · scan 17 Dec 2026</span>
+  <span class="tq-spacer"></span>
+  <button class="tq-btn">Methodology</button>
+  <button class="tq-btn">Export report</button>
+</header>
+<nav class="tq-rail" id="shellrail" aria-label="Regulatory dates"><span class="tq-rail-l">Dates</span></nav>
+<script>
+/* Reference implementation: status is computed from the reference date, never stored. */
+var DEADLINES = [
+  {due: "2025-01-17", date: "Jan 2025", short: "DORA applies", label: "DORA applies", kind: "obligation", source: "Reg. (EU) 2022/2554 art. 64"},
+  {due: "2026-12-31", date: "Dec 2026", short: "CBOM", label: "Cryptographic inventory (CBOM)", kind: "milestone", source: "EU PQC roadmap (NIS CG), Jun 2025"},
+  {due: "2030-12-31", date: "2030", short: "High-risk migrated", label: "High-risk systems migrated", kind: "milestone", source: "EU PQC roadmap (NIS CG), Jun 2025"},
+  {due: "2035-12-31", date: "2035", short: "Full transition", label: "Full transition", kind: "milestone", source: "EU PQC roadmap; NIST IR 8547"}
+];
+/* ref: a plain "YYYY-MM-DD" string (report date, used as-is) or a Date (local calendar day, never UTC). */
+function localDay(d) {
+  var p = function (n) { return String(n).padStart(2, "0"); };
+  return d.getFullYear() + "-" + p(d.getMonth() + 1) + "-" + p(d.getDate());
+}
+function dateStatus(list, ref) {
+  var r = typeof ref === "string" ? ref : localDay(ref || new Date()), nextSet = false;
+  return list.map(function (d) {
+    var s = d.due < r ? "past" : (nextSet ? "future" : (nextSet = true, "next"));
+    return Object.assign({status: s}, d);
+  });
+}
+
+document.getElementById("shellrail").insertAdjacentHTML("beforeend", dateStatus(DEADLINES).map(function (d) {
+  return '<span class="tq-rail-date" data-s="' + d.status + '"><b>' + d.date + '</b> ' + d.short + (d.kind === "milestone" ? ' <i class="tq-rail-kind">Milestone</i>' : '') + '</span>';
+}).join("") + '<a class="tq-rail-src" href="#sources">Sources</a>');
+</script>
+</body>
+</html>

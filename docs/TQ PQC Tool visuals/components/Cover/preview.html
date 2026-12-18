@@ -1,0 +1,56 @@
+<!-- @dsCard height=288 -->
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>TQ PQC Tools</title>
+<style>
+  html, body { margin:0; height:100%; }
+  body { background:var(--ground); color:var(--ink); font-family:var(--font-sans); overflow:hidden; }
+  .cover { position:relative; width:960px; height:288px; overflow:hidden; }
+  .art { position:absolute; top:0; left:480px; width:480px; height:288px; overflow:hidden; }
+  .art svg { display:block; }
+  .frame { fill:var(--ink); }
+  .cut { fill:var(--ground); }
+  .p-unknown { fill:var(--posture-unknown); }
+  .p-dis { fill:var(--posture-disallowed); }
+  .p-vuln { fill:var(--posture-vulnerable); }
+  .p-hybrid { fill:var(--posture-hybrid); }
+  .p-safe { fill:var(--posture-safe); }
+  .acc { fill:var(--accent-fill); }
+  .sq { rx:var(--radius-0); }
+  .sm { rx:var(--radius-sm); }
+  .words { position:absolute; left:var(--space-6); bottom:var(--space-6); max-width:440px; }
+  .name { margin:0; font-family:var(--font-serif); font-weight:600; font-size:104px; line-height:.95; letter-spacing:-.015em; color:var(--ink); }
+  .tag { margin:var(--space-2) 0 0 4px; font-size:14px; line-height:20px; color:var(--ink-muted); }
+</style>
+</head>
+<body>
+<div class="cover">
+<div class="art" aria-hidden="true">
+<svg viewBox="0 0 480 288" width="480" height="288">
+<!--
+  blocks      ink slab 456×160 bled off the top and right (the navy shell; pale in Console) · posture strip 48 tall: unknown 40 (set apart by 8), disallowed 24, vulnerable 200, hybrid 32, safe 140 · accent-fill 48×24 once (the one interaction colour) — ≈45% of the box
+  arrangement one wide slab over a strip of unequal bands, the strip being the PostureBar in canonical order: unknown set apart, then 4px (space-1) gaps
+  pattern     three 3px timeline rules cut out of the slab in ground ("editorial, borders not shadows" + the regulatory timeline is the signature device): 2025 short, Dec 2026 tall, 2030 short
+  scales      sides in space-2 multiples; gutter space-5; rules = rule (3px); corners radius-0 for the strip and rules (single-sided borders stay square), radius-sm on the slab and accent
+-->
+<rect class="frame sm" x="24" y="-8" width="464" height="168" rx="4"/>
+<rect class="cut sq" x="72" y="56" width="3" height="56"/>
+<rect class="cut sq" x="168" y="24" width="3" height="88"/>
+<rect class="cut sq" x="296" y="72" width="3" height="40"/>
+<rect class="p-unknown sq" x="24" y="184" width="40" height="48"/>
+<rect class="p-dis sq" x="72" y="184" width="24" height="48"/>
+<rect class="p-vuln sq" x="100" y="184" width="200" height="48"/>
+<rect class="p-hybrid sq" x="304" y="184" width="32" height="48"/>
+<rect class="p-safe sq" x="340" y="184" width="140" height="48"/>
+<rect class="acc sm" x="24" y="248" width="48" height="16" rx="4"/>
+</svg>
+</div>
+<div class="words">
+<h1 class="name">TQ PQC<br>Tools</h1>
+<p class="tag">Serif speaks, sans works, mono proves.</p>
+</div>
+</div>
+</body>
+</html>

@@ -1,0 +1,229 @@
+# The checklist: each category of scope.yaml answered, so no kind of
+# cryptography is skipped because nobody thought of it. Each answer names
+# the inventory's assets of its category by id; `later` says what isn't
+# covered yet. Drafted by the agent on 2026-12-14, for review in a pull
+# request.
+
+consensus-signatures:
+  answer: >-
+    Two schemes over secp256k1, both verified with libsecp256k1:
+    ECDSA for legacy and SegWit v0 spends (ecdsa-verify), and BIP340
+    Schnorr for Taproot key-path and tapscript spends (schnorr-verify),
+    with the schnorrsig and extrakeys modules. Regtest nodes of five
+    builds verified both kinds: a peer node took the blocks with each
+    spend into its chain. Both fall to Shor's algorithm: every public key
+    a spend or a Taproot output reveals is a target.
+  later: >-
+    The macOS and POWER builds weren't run; their binaries' constants
+    show the same libsecp256k1.
+
+consensus-hashing:
+  answer: >-
+    SHA-256 everywhere: the portable code (sha256) and the CPU-specific
+    implementations SHA256AutoDetect picks at start, which differ by
+    build (sha256-x86-sse4, sha256-x86-avx2 and sha256-x86-shani in the
+    three x86_64 builds, sha256-arm-shani in the two 64-bit ARM ones;
+    32-bit ARM, RISC-V and POWER have only the portable code). The
+    stripped macOS executables show theirs by the instructions: 224
+    SHA256RNDS2 in each x86_64 executable that has the code, 58
+    SHA256SU0 in each arm64 one. Double SHA-256 for block and
+    transaction ids and the signature hashes of legacy and SegWit v0
+    spends (sha256d), proof of work (proof-of-work) and Merkle roots
+    (merkle-root); single tagged SHA-256 for Taproot, its signature hash
+    (BIP341) included (taproot-tagged-hashes). RIPEMD-160 in HASH160
+    addresses (ripemd160), and SHA-1 only for OP_SHA1 (sha1). The runs logged x86_shani on
+    x86_64, arm_shani on aarch64 (emulated by QEMU) and the standard code
+    on arm and RISC-V.
+
+non-consensus-hashing:
+  answer: >-
+    Keyed SipHash-2-4 for hash tables, compact block ids and the
+    deterministic randomizer (siphash-2-4), and SipHash-1-3 with jumbo
+    blocks for the UTXO cache and txindex (siphash-1-3-uj); salted
+    SHA-256 for the signature and script caches (signature-cache-hash)
+    and keyed double SHA-256 for address buckets (addrman-bucketing);
+    MuHash3072 for the UTXO set statistics (muhash3072), whose collision
+    resistance falls to Shor's algorithm; BIP158 filters
+    (block-filter-gcs); MurmurHash3 for Bloom filters (murmurhash3);
+    CRC-32C for LevelDB (crc32c); and an XOR obfuscation key for the
+    chainstate and block files (obfuscation-key), which is no protection
+    and isn't taken for one. Erlay's salted short ids are compiled in but
+    off (unused).
+
+randomness:
+  answer: >-
+    Bitcoin Core's own generator (rng-strong) mixes the OS generator
+    (os-entropy), RDSEED and RDRAND on x86 (hardware-rng; the x86_64
+    runs used both, the ARM and RISC-V runs none) and the environment
+    into a SHA-512 pool (sha512). FastRandomContext (fast-random) and
+    InsecureRandomContext (insecure-random) serve non-secret uses. The
+    Windows toolchain seeds its stack canary from CryptGenRandom
+    (stack-canary-seed). minisketch's std::random_device is unused with
+    Erlay.
+
+key-management:
+  answer: >-
+    secp256k1 private keys from the strong RNG
+    (secp256k1-private-keys) and their public keys
+    (secp256k1-public-keys), whose default address type, P2WPKH, hides
+    them until spent; BIP32 derivation (bip32-derivation), which adds
+    tweaks from HMAC-SHA512 (hmac-sha512) to secp256k1 keys, so it is
+    as strong as secp256k1; Base58Check for WIF, xpubs and legacy addresses
+    (base58check); and memory_cleanse with locked, zeroed memory for
+    secrets (memory-cleanse). Wallets keep keys in SQLite, encrypted when
+    the wallet is (wallet-encryption).
+
+signing:
+  answer: >-
+    ECDSA with RFC 6979 nonces, extra entropy and low-R grinding
+    (ecdsa-sign); BIP340 Schnorr with fresh aux randomness
+    (schnorr-sign); MuSig2 (musig2); compact recoverable signatures for
+    signmessage (message-signing); and PSBTs between signers (psbt). The
+    regtest runs signed P2WPKH and P2TR spends, a message and accepted a
+    musig() descriptor on five builds.
+
+wallet-encryption:
+  answer: >-
+    AES-256-CBC (ctaes) encrypts each private key under a random master
+    key (wallet-aes, wallet-master-key); the master key is encrypted
+    under a key from the passphrase by iterated SHA-512 with an 8-byte
+    salt, at least 25000 rounds calibrated to 100 ms
+    (wallet-passphrase-kdf). The runs read the master key record back
+    from the wallet file: method 0, 8-byte salt, 48-byte encrypted key,
+    16 encrypted and no plaintext key records; a wrong passphrase was
+    refused. Addresses, public keys and transactions stay in the clear.
+
+password-storage:
+  answer: >-
+    The cookie file, 32 random bytes per start (rpc-cookie), and rpcauth
+    lines, HMAC-SHA256 of the password under a 16-byte salt, compared in
+    constant time (rpcauth-hmac). The runs checked that the right rpcauth
+    password works and a wrong one is refused. -rpcpassword, stored in
+    the clear in the config file, remains possible.
+
+p2p-transport:
+  answer: >-
+    BIP324 v2, on by default (bip324-transport): ElligatorSwift ECDH on
+    secp256k1 (ellswift-ecdh), HKDF-SHA256 (hkdf-sha256),
+    ChaCha20-Poly1305 for packets (chacha20-poly1305) and FSChaCha20 for
+    lengths (chacha20). It falls back to the plaintext v1 protocol
+    (v1-transport) with peers that don't offer v2 or when -v2transport=0;
+    the runs saw both. The key exchange is the part a quantum computer
+    breaks, and recorded traffic can be decrypted later.
+
+anonymity-networks:
+  answer: >-
+    Tor: an onion service made through the control port
+    (tor-onion-service) with an Ed25519 key (ed25519) Tor generates and
+    the node stores (onion-service-key), X25519 for the service's
+    introduction and rendezvous handshakes (x25519), SHA3-256 address
+    checksums (sha3-256), and SAFECOOKIE or HASHEDPASSWORD control-port
+    authentication (tor-control-auth). I2P: a SAM session
+    (i2p-sam-session) with an Ed25519 destination the node asks for and
+    stores (i2p-destination-key), and lease sets the node asks to be
+    encrypted with ECIES-X25519 or, for older routers, ElGamal-2048
+    (i2p-lease-set-ecies-x25519 and
+    i2p-lease-set-elgamal). Private broadcast (-privatebroadcast,
+    experimental, off by default) sends transactions given to
+    sendrawtransaction over short-lived Tor or I2P connections, using a
+    fresh transient I2P session for each and warning when
+    -proxyrandomize is off; it adds no cryptography of its own. CJDNS
+    connections (fc00::/8) are encrypted by the cjdns router, whose
+    addresses derive from a hash of its Curve25519 key (cjdns); Bitcoin
+    Core adds none. Every one of these public-key algorithms falls to
+    Shor's algorithm. Tor, the I2P router and cjdns do the
+    cryptography, so most of the migration is theirs; the key and
+    encryption types the node asks for (ED25519-V3, SIGNATURE_TYPE=7,
+    i2cp.leaseSetEncType=4,0) are Bitcoin Core's choice.
+  later: >-
+    No Tor or I2P router was run; the strings in the binaries and the
+    code show what the node asks for.
+
+local-interfaces:
+  answer: >-
+    ZMQ notifications use the NULL mechanism, with CURVE not built
+    (zmq-null); the external signer runs a local program (HWI) that holds
+    the keys (external-signer). JSON-RPC and REST are plain HTTP on the
+    loopback interface by default, authenticated by the cookie or rpcauth
+    (password-storage) and not encrypted. -rpcbind with -rpcallowip
+    opens them to other hosts, still without encryption, so the HTTP
+    Basic credentials and every call cross the network in the clear;
+    the help text and doc/JSON-RPC-interface.md say to use them only
+    over a VPN or a tunnel. IPC between the multiprocess binaries is
+    Cap'n Proto over Unix sockets, without TLS.
+
+tls:
+  none: >-
+    No part of the release speaks TLS. Qt is built with -no-openssl,
+    -no-schannel and -no-securetransport, Cap'n Proto with
+    -DWITH_OPENSSL=OFF and ZeroMQ without CURVE (see the libraries); no
+    binary links a TLS library or holds OpenSSL's or KJ's TLS symbols.
+    RPC, REST and ZMQ are plain, meant for localhost or trusted networks.
+
+trust-anchors:
+  answer: >-
+    Built in: the genesis, BIP34 and assumevalid block hashes
+    (chain-anchor-hashes), assumeutxo's UTXO set hashes
+    (assumeutxo-hashes), the default signet's 1-of-2 secp256k1 challenge
+    (signet-challenge), and fixed seeds including Tor, I2P and CJDNS
+    addresses (seed-addresses). For verification: the maintainers' PGP
+    keys and root commits of contrib/verify-commits
+    (maintainer-pgp-keys); the Windows signing chain in the repository
+    (win-codesign-cert-file) and in the executables
+    (cert-bitcoin-core-llc, cert-digicert-g4-cs-ca,
+    cert-digicert-g4-root, with Sectigo's timestamping chain,
+    cert-sectigo-timestamping, whose root comes from Windows' own store:
+    Sectigo's self-signed R46 on the Windows 11 that checked it, or
+    USERTrust RSA, which cross-signed the R46 in the files); and the
+    macOS chain (cert-apple-developer-id,
+    cert-apple-developer-id-ca, cert-apple-root, with Apple's
+    timestamping chain, cert-apple-timestamping). Every certificate key
+    is RSA: the Bitcoin Core LLC key (codesign-key-windows) and
+    DigiCert's and Sectigo's (ca-keys-windows) have 4096 bits, Apple's
+    developer key (codesign-key-apple) and CA keys (ca-keys-apple) 2048.
+    Their signature algorithms: sha384WithRSAEncryption
+    (x509-rsa-sha384-4096) and sha256WithRSAEncryption
+    (x509-rsa-sha256-4096) on Windows, sha256WithRSAEncryption
+    (x509-rsa-sha256-2048) and, on Apple's self-signed root,
+    sha1WithRSAEncryption (x509-rsa-sha1-2048) on macOS.
+
+supply-chain:
+  answer: >-
+    Sources: dependencies pinned by SHA-256 and fetched over HTTPS
+    (depends-source-hashes), Guix and git sources pinned by SHA-1 commit
+    (git-sha1), and the release's source in a signed tag and merge commit
+    with Tree-SHA512 (commit-signatures). Artifacts: SHA256SUMS
+    (release-sha256sums), signed by eight builders with OpenPGP RSA keys
+    (release-pgp-signatures, builder-pgp-keys). The signatures were made
+    with RSA-4096 and RSA-3072 keys, but GnuPG and verify.py also accept
+    a signature from a key's expired RSA-2048 subkey, so the weakest key
+    that counts is RSA-2048. Authenticode on Windows
+    (authenticode-signature): the installer and the zip's executables
+    are signed, and Windows validated all nine; the executables inside
+    the installer are not signed. Apple code signatures on macOS
+    (apple-code-signature), and the installer's CRC-32 self-check
+    (nsis-crc32), which catches corruption, not tampering. Linux
+    binaries are unsigned; SHA256SUMS covers them. All 28 artifacts
+    matched SHA256SUMS, and all 8 signatures are RSA, which Shor's
+    algorithm breaks.
+
+third-party:
+  answer: >-
+    Vendored: libsecp256k1 0.8.1 (ecdh off, silentpayments compiled in
+    but unused), ctaes, LevelDB with Google's crc32c, and minisketch
+    (Erlay only). From depends: Qt 6.8.4 without TLS, whose
+    QRandomGenerator (qt-random) and, on Windows only,
+    QCryptographicHash with MD4, MD5, SHA-1, SHA-2, SHA-3, Keccak and
+    BLAKE2 (qt-cryptographic-hash) are compiled in, the Linux
+    bitcoin-qt holding none of its functions; ZeroMQ 4.3.5 without CURVE
+    and, by a depends patch, without the bundled SHA-1 that only its
+    WebSocket transport, not built, would use; Cap'n Proto 1.5.0 without
+    OpenSSL; SQLite 3.50.4, with its
+    own generator (sqlite-randomness) and no encryption; Boost 1.91.0
+    (headers only: MultiIndex for the mempool); libqrencode 4.1.1 for
+    the GUI's QR codes; and, in the Linux bitcoin-qt, libxcb with
+    xcb-util and libXau, which send the X server's MIT-MAGIC-COOKIE-1,
+    a shared secret and no cryptography, and libxkbcommon. None of
+    these four has cryptography of its own. fontconfig and FreeType come
+    from the system at run time and expat isn't shipped. The libraries
+    are components of the CBOM, each with the assets it provides.

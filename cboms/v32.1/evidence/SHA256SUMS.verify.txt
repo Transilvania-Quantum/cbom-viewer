@@ -1,0 +1,47 @@
+$ gpg --verify SHA256SUMS.asc SHA256SUMS   (2026-12-13, keys imported from bitcoin-core/guix.sigs builder-keys/)
+gpg: Signature made Tue Oct 27 15:09:47 2026 GTBST
+gpg:                using RSA key 152812300785C96444D3334D17565732E08E5E41
+gpg:                issuer "me@achow101.com"
+gpg: Good signature from "Ava Chow <me@achow101.com>" [unknown]
+gpg:                 aka "Ava Chow <github@achow101.com>" [unknown]
+gpg:                 aka "Ava Chow <achow101@pm.me>" [unknown]
+Primary key fingerprint: 1528 1230 0785 C964 44D3  334D 1756 5732 E08E 5E41
+gpg: Signature made Tue Oct 27 15:42:35 2026 GTBST
+gpg:                using RSA key 0AD83877C1F0CD1EE9BD660AD7CC770B81FD22A8
+gpg: Good signature from "Ben Carman <benthecarman@live.com>" [unknown]
+Primary key fingerprint: 0AD8 3877 C1F0 CD1E E9BD  660A D7CC 770B 81FD 22A8
+gpg: Signature made Tue Oct 27 15:58:55 2026 GTBST
+gpg:                using RSA key CFB16E21C950F67FA95E558F2EEB9F5CC09526C1
+gpg:                issuer "fanquake@gmail.com"
+gpg: Good signature from "Michael Ford (bitcoin-otc) <fanquake@gmail.com>" [unknown]
+gpg: Signature notation: manu=2,2.5+1.12,0,3
+Primary key fingerprint: E777 299F C265 DD04 7930  70EB 944D 35F9 AC3D B76A
+     Subkey fingerprint: CFB1 6E21 C950 F67F A95E  558F 2EEB 9F5C C095 26C1
+gpg: Signature made Tue Oct 27 16:11:36 2026 GTBST
+gpg:                using RSA key F4FC70F07310028424EFC20A8E4256593F177720
+gpg:                issuer "gugger@gmail.com"
+gpg: Good signature from "Oliver Gugger <gugger@gmail.com>" [unknown]
+Primary key fingerprint: F4FC 70F0 7310 0284 24EF  C20A 8E42 5659 3F17 7720
+gpg: Signature made Tue Oct 27 15:53:43 2026 GTBST
+gpg:                using RSA key E61773CD6E01040E2F1BD78CE7E2984B6289C93A
+gpg:                issuer "pinheadmz@gmail.com"
+gpg: Good signature from "Matthew Zipkin (GitHub Signing Key) <pinheadmz@gmail.com>" [unknown]
+gpg: Signature notation: manu=2,2.5+1.12,0,3
+Primary key fingerprint: E617 73CD 6E01 040E 2F1B  D78C E7E2 984B 6289 C93A
+gpg: Signature made Tue Oct 27 17:34:39 2026 GTBST
+gpg:                using RSA key F2CFC4ABD0B99D837EEBB7D09B79B45691DB4173
+gpg:                issuer "seb.kung@gmail.com"
+gpg: Good signature from "sedited <seb.kung@gmail.com>" [unknown]
+gpg:                 aka "Sebastian Kung (TheCharlatan) <seb.kung@gmail.com>" [unknown]
+Primary key fingerprint: A8FC 55F3 B04B A314 6F34  92E7 9303 B33A 3052 24CB
+     Subkey fingerprint: F2CF C4AB D0B9 9D83 7EEB  B7D0 9B79 B456 91DB 4173
+gpg: Signature made Tue Oct 27 14:55:44 2026 GTBST
+gpg:                using RSA key ED9BDF7AD6A55E232E84524257FF9BDBCC301009
+gpg: Good signature from "Sjors Provoost <sjors@sprovoost.nl>" [unknown]
+Primary key fingerprint: ED9B DF7A D6A5 5E23 2E84  5242 57FF 9BDB CC30 1009
+gpg: Signature made Tue Oct 27 14:53:28 2026 GTBST
+gpg:                using RSA key A0083660F235A27000CD3C81CE6EC49945C17EA6
+gpg: Good signature from "Will Clark <will@256k1.dev>" [unknown]
+Primary key fingerprint: 67AA 5B46 E7AF 7805 3167  FE34 3B8F 814A 7842 18F8
+     Subkey fingerprint: A008 3660 F235 A270 00CD  3C81 CE6E C499 45C1 7EA6
+(The "key is not certified with a trusted signature" warnings after each signature are omitted.)

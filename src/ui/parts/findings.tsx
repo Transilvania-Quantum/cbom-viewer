@@ -17,6 +17,22 @@ export const FATE_WORDS: Record<Fate, { label: string; about: string }> = {
   'not-cited': { label: 'Not accounted for', about: 'neither cited by the CBOM nor accounted for by the inventory read here' },
 };
 
+/** What became of a number of findings, as a clause: for one, and for more. */
+const FATE_CLAUSES: Record<Fate, [string, string]> = {
+  evidence: ['became evidence for an asset or library', 'became evidence for an asset or library'],
+  'catch-all': ['is a broad match counted toward one', 'are broad matches counted toward one'],
+  'false-positive': ['is not cryptography', 'are not cryptography'],
+  unused: ['is present but unused', 'are present but unused'],
+  elsewhere: ['belongs to an asset of other builds', 'belong to assets of other builds'],
+  'not-cited': ['is not accounted for', 'are not accounted for'],
+};
+
+/** What became of the findings, in a sentence. */
+export function fatesSentence(counts: [Fate, number][]): string {
+  const parts = counts.filter(([, n]) => n > 0).map(([f, n]) => `${fmtInt(n)} ${FATE_CLAUSES[f][n === 1 ? 0 : 1]}`);
+  return (parts.length > 1 ? `${parts.slice(0, -1).join(', ')}, and ${parts[parts.length - 1]}` : (parts[0] ?? '')) + '.';
+}
+
 /** A matcher as inventory.yaml writes it: `rule` first, then each key; a pattern after ~. */
 export function MatcherText({ m }: { m: Matcher }) {
   const rest = Object.entries(m).filter(([k]) => k !== 'rule');

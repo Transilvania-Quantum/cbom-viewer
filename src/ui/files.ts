@@ -168,7 +168,7 @@ export async function setFromServer(cbom: URL, blob: Blob): Promise<{ set: FileS
 
   const listFile = await fetchFile(LIST_FILE);
   const list = listFile && parseFileList(decodeText(await listFile.bytes()));
-  if (!list) return { set: { folder, files, fetch: fetchFile }, cbomPath: name };
+  if (!list) return { set: { folder, files, fetch: fetchFile, served: true }, cbomPath: name };
   for (const { path, size } of list) {
     if (files.has(path)) continue;
     let cached: Promise<Uint8Array<ArrayBuffer>> | undefined;
@@ -181,7 +181,7 @@ export async function setFromServer(cbom: URL, blob: Blob): Promise<{ set: FileS
       }));
     files.set(path, { path, size, bytes });
   }
-  return { set: { folder, files }, cbomPath: name };
+  return { set: { folder, files, served: true }, cbomPath: name };
 }
 
 // ── Saved again ────────────────────────────────────────────────────────────

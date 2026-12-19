@@ -6,7 +6,7 @@ import { checkPasses, FATES, hostOf, type Fate, type FindingsFile } from '../../
 import { fmtBytes, fmtInt, midTrunc, plural } from '../../format';
 import { NotStated, Panel } from '../parts/bits';
 import { Chevron, SearchIcon } from '../parts/bits';
-import { FATE_WORDS, FindingTable, MatcherText, paramsText } from '../parts/findings';
+import { FATE_WORDS, fatesSentence, FindingTable, MatcherText, paramsText } from '../parts/findings';
 
 /**
  * Stage 3: every finding of the findings files, and what became of it:
@@ -26,15 +26,21 @@ export function Findings({ prep }: { prep: Prepared }) {
         <div class="tq-label">Findings · from {x.files.map((f) => f.path).join(', ')}</div>
         <h1 class="cv-title">What the tools found, and what became of each finding</h1>
         <p class="report-body cv-lede">
-          {plural(x.all.length, 'finding')} from {plural(x.files.length, 'surface')}
-          {build ? `, of this build (${build}) and those that hold for every build` : ''}:{' '}
-          {fates.map((f, k) => (
-            <Fragment key={f}>
-              {k > 0 && (k === fates.length - 1 ? ' and ' : ', ')}
-              {fmtInt(count(f))} {FATE_WORDS[f].label.toLowerCase()}
-            </Fragment>
-          ))}
-          . The CBOM's occurrences say which findings are evidence; {inv ? 'the inventory’s matchers, applied here, account for the rest.' : 'without inventory.yaml, the rest is not explained.'}
+          <b>These are raw tool results, not problems.</b> The tools recorded {plural(x.all.length, 'place')} where cryptography may be used
+          {build ? `, in this build (${build}) or in every build` : ''}. {fatesSentence(fates.map((f) => [f, count(f)]))}{' '}
+          {inv ? (
+            <>
+              These decisions are in <a href="#/documents/inventory.yaml">inventory.yaml</a>, reviewed by people.
+            </>
+          ) : (
+            'Without inventory.yaml, the rest is not explained.'
+          )}
+          {d.migration && (
+            <>
+              {' '}
+              What needs attention is in <a href="#/migration">Migration</a>.
+            </>
+          )}
         </p>
       </header>
 

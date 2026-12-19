@@ -13,6 +13,7 @@ export type TabId = 'overview' | 'assets' | 'categories' | 'components' | 'migra
 
 export function AppBar({
   crumb,
+  service,
   onOpen,
   onOpenFolder,
   download,
@@ -20,6 +21,8 @@ export function AppBar({
   onTheme,
 }: {
   crumb?: { file: string; scope: string; date?: string };
+  /** Our service's page, in the copy on our website (service.ts). */
+  service?: string;
   onOpen: () => void;
   /** Opens a folder: the CBOM with the deliverables beside it. */
   onOpenFolder: () => void;
@@ -44,6 +47,11 @@ export function AppBar({
         </span>
       )}
       <span class="tq-spacer" />
+      {service && (
+        <a class="cv-service" href={service}>
+          Want this for your systems?
+        </a>
+      )}
       <OpenMenu onFile={onOpen} onFolder={onOpenFolder} />
       {download && (
         <button type="button" class="tq-btn" title={download.title} aria-label={download.label} disabled={download.busy} onClick={download.run}>

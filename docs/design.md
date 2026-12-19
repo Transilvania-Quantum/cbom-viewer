@@ -184,6 +184,15 @@ viewer does with it.
   folder. Files are fetched when first read, so opening a CBOM costs one
   small request more. The list is the website's, not a deliverable, and
   does not appear in Documents.
+- **Findings say first that they aren't problems** (2026-12-19). The tab
+  has no count: 10,873 beside 98 assets read as 10,873 problems. The view
+  opens with what they are, what became of them, where the decisions are
+  (only with an inventory.yaml) and where to go for what needs attention.
+- **One quiet link to our service, on our website only** (2026-12-19).
+  `VITE_SERVICE_URL` is set by the website's build, so no other build has
+  the link. It shows beside the CBOMs the website serves, never beside one
+  the reader opened: the viewer stays neutral about their file. The page's
+  Content-Security-Policy is unchanged, as it doesn't govern links.
 - **Three views, named after what they show.** Migration
   (migration.yaml), Findings (findings/*.json read with inventory.yaml)
   and Documents (every file of the folder). Tabs: Overview, Assets,

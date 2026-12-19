@@ -9,6 +9,7 @@ import { folderDownload, saveBlob, saveFolder, setFromDrop, setFromFiles, setFro
 import type { PostureKey } from '../model/types';
 import { localDay } from '../posture/posture';
 import { fmtDate } from '../format';
+import { serviceUrl } from './service';
 import { AppBar, Tabs, Workspace, type TabId, type Theme } from './Shell';
 import { Overview } from './views/Overview';
 import { Assets } from './views/Assets';
@@ -111,8 +112,8 @@ export function App() {
   const [filters, setFilters] = useState<AssetFilters>(emptyFilters);
   const [selAsset, setSelAsset] = useState<string>();
   const [dragging, setDragging] = useState(false);
-  /** The CBOM as it was read, byte for byte, to download when it was opened alone. */
-  const [source, setSource] = useState<{ blob: Blob; name: string }>();
+  /** The CBOM as it was read, byte for byte, to download when it was opened alone; and whether our server gave it. */
+  const [source, setSource] = useState<{ blob: Blob; name: string; served: boolean }>();
   const [saving, setSaving] = useState(false);
   const fileInput = useRef<HTMLInputElement>(null);
   const folderInput = useRef<HTMLInputElement>(null);
@@ -189,7 +190,7 @@ export function App() {
           p = withDeliverables(p, d);
         }
         setPrep(p);
-        setSource({ blob: new Blob([bytes], { type: 'application/json' }), name });
+        setSource({ blob: new Blob([bytes], { type: 'application/json' }), name, served: !!set.served });
         setFilters(emptyFilters());
         setSelAsset(undefined);
         setLoading(undefined);
@@ -206,7 +207,8 @@ export function App() {
           (r0.tab === 'documents' && !d) ||
           (r0.tab === 'categories' && !p.tq?.categories.length)
         )
-          location.hash = '#/overview';
+          // In place of this entry, not after it: Back then leaves at the first press.
+          location.replace('#/overview');
       } catch (e) {
         setLoading(undefined);
         setError({
@@ -490,6 +492,8 @@ export function App() {
               }
             : undefined
         }
+        // Beside the website's own examples, never beside a CBOM the reader brought.
+        service={source?.served ? serviceUrl(import.meta.env.VITE_SERVICE_URL, document.referrer, location.origin) : undefined}
         onOpen={pickFile}
         onOpenFolder={pickFolder}
         download={
@@ -514,7 +518,7 @@ export function App() {
                 categories: prep.tq?.categories.length,
                 components: prep.model.others.length + (sys ? 1 : 0),
                 migration: prep.deliverables?.migration?.items.length,
-                findings: prep.deliverables?.findings?.all.length,
+                // Findings has no count here: they are raw tool results, and a visitor would read it as so many problems.
                 documents: prep.deliverables?.files.filter((f) => f.role !== 'cbom').length,
               }
             : undefined

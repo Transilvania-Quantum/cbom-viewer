@@ -24,6 +24,8 @@ export interface FileSet {
    * server has none.
    */
   fetch?: (path: string) => Promise<GivenFile | undefined>;
+  /** From the server the viewer was loaded from (?cbom=), not the reader's own. */
+  served?: boolean;
 }
 
 /** What cbom-tools writes in a project's folder, beside the CBOM. */

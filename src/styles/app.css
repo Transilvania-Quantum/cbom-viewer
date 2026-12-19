@@ -59,6 +59,10 @@ b, strong { font-weight: 600; }
 .cv-home { display: inline-flex; align-items: center; gap: var(--space-3); flex: none; min-height: var(--control-h); color: var(--on-shell); text-decoration: none; }
 .cv-home .tq-wordmark { text-decoration: underline; text-decoration-color: var(--on-shell-muted); text-decoration-thickness: 1px; text-underline-offset: 4px; }
 .cv-home:hover .tq-wordmark { text-decoration-color: currentColor; }
+.cv-service { display: inline-flex; align-items: center; flex: none; min-height: var(--control-h); font-size: 13px; color: var(--on-shell-muted); text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 3px; white-space: nowrap; }
+.cv-service:hover { color: var(--on-shell); }
+/* Where the bar is short of room, what is open comes first; the mark leads to the same page. */
+@media screen and (max-width: 1200px) { .cv-service { display: none; } }
 .tq-tabs button[disabled] { color: var(--ink-muted); opacity: 0.6; cursor: default; }
 
 .cv-page { box-sizing: border-box; width: 100%; max-width: 1280px; margin: 0 auto; padding: var(--space-5); }
@@ -460,7 +464,7 @@ b, strong { font-weight: 600; }
 .cv-drop-box h3 { font: 600 15px/20px var(--font-sans); color: var(--ink); margin-bottom: var(--space-1); }
 
 @media print {
-  .tq-tabs, .cv-filters, .cv-toolbar, .tq-appbar .tq-btn, .cv-shell-icon, .cv-doclist, .cv-doc-dl, .cv-fnd-filters, .cv-item-foot .tq-btn { display: none; }
+  .tq-tabs, .cv-filters, .cv-toolbar, .tq-appbar .tq-btn, .cv-service, .cv-shell-icon, .cv-doclist, .cv-doc-dl, .cv-fnd-filters, .cv-item-foot .tq-btn { display: none; }
   .cv-docs { display: block; }
   .cv-docbody { border: 0; padding: 0; }
   .cv-work, .cv-work--drawer { display: block; }

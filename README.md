@@ -55,7 +55,10 @@ holds, so to show every file (the evidence, the CBOMs of the builds) put a
 Paths are relative to the CBOM's folder; `size`, in bytes, is optional.
 Each file is fetched when it is first read.
 
-The mark in the header links to transilvania-quantum.com/cbom/.
+The mark in the header links to transilvania-quantum.com/cbom/. Our website
+builds the viewer with `VITE_SERVICE_URL=/cbom/#start`, which adds a link to
+our service beside the CBOMs the website serves. Without it, as in any other
+build, there is no such link.
 
 The same file works on phones and tablets: the views fit the screen, and
 filters and details open as sheets that Back closes. A phone can open a

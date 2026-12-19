@@ -13,6 +13,8 @@
     "embed": "node scripts/embed.mjs"
   },
   "dependencies": {
+    "js-yaml": "^5.6.0",
+    "marked": "^18.4.2",
     "preact": "^11.3.0"
   },
   "devDependencies": {

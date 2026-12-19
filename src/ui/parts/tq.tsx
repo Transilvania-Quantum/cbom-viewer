@@ -1,4 +1,5 @@
 import { Fragment } from 'preact';
+import { withTerms, type Glossary } from './migration';
 import type { Prepared } from '../../model/prepare';
 import { postureOf } from '../../model/prepare';
 import { BASIS_WORDS, categoryLabel, refSegments, type LevelSource, type TqFacts, type Weakness } from '../../model/tq';
@@ -110,7 +111,7 @@ export function BuildsTable({ prep, f }: { prep: Prepared; f: TqFacts }) {
  * Text that names ids in parentheses, each linked to its asset, component or
  * category. The punctuation around a link stays on its line: "(", "),".
  */
-export function LinkedText({ prep, text }: { prep: Prepared; text: string }) {
+export function LinkedText({ prep, text, glossary, used }: { prep: Prepared; text: string; glossary?: Glossary; used?: Set<string> }) {
   const m = prep.model;
   const cats = new Set(prep.tq?.categories ?? []);
   const segs = refSegments(text, (id) => {
@@ -140,7 +141,7 @@ export function LinkedText({ prep, text }: { prep: Prepared; text: string }) {
   return (
     <>
       {parts.map((p, i) => {
-        if (!p.seg) return <Fragment key={i}>{p.text}</Fragment>;
+        if (!p.seg) return <Fragment key={i}>{glossary ? withTerms(p.text ?? '', glossary, used) : p.text}</Fragment>;
         const s = p.seg;
         let link;
         if ('category' in s) {

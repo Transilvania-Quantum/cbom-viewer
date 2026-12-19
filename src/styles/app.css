@@ -278,6 +278,7 @@ b, strong { font-weight: 600; }
 .cv-tq-props td { height: auto; padding-top: var(--space-1); padding-bottom: var(--space-1); vertical-align: top; }
 .cv-tq-props td:first-child { width: 30%; font-weight: 400; color: var(--ink); overflow-wrap: anywhere; }
 .cv-tq-props td:nth-child(2) { width: 14%; }
+.cv-files-table td:nth-child(2) { width: auto; }
 .cv-stack .tq-panel[id] { scroll-margin-top: var(--space-4); }
 
 /* ---------- Methodology ---------- */
@@ -291,6 +292,160 @@ b, strong { font-weight: 600; }
 .cv-tl-note { grid-column: 1 / -1; }
 .cv-method .tq-panel { scroll-margin-top: var(--space-4); }
 
+/* ---------- The deliverables beside the CBOM (Stage 3) ---------- */
+/* The Open menu: a popover, on panel with a line-strong border. */
+.cv-menu-box { position: relative; display: inline-flex; }
+.cv-menu { position: absolute; top: calc(100% + 4px); right: 0; z-index: 20; width: 300px; padding: var(--space-1) 0; background: var(--panel); border: var(--hairline) solid var(--line-strong); border-radius: var(--radius-sm); }
+.cv-menu > button { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; width: 100%; padding: var(--space-2) var(--space-3); border: 0; background: none; color: var(--ink); font: var(--text-body); text-align: left; cursor: pointer; }
+.cv-menu > button:hover { background: var(--panel-alt); }
+.cv-menu > button:focus-visible { outline: 2px solid var(--focus); outline-offset: -2px; }
+
+/* A migration item's status: neutral, never a posture colour. The statuses that are the work carry a status rule. */
+.cv-status { display: inline-flex; align-items: center; height: 18px; padding: 0 6px; border: var(--hairline) solid var(--line-strong); border-radius: var(--radius-xs); font: 600 11px/16px var(--font-sans); color: var(--ink-muted); white-space: nowrap; vertical-align: 1px; }
+.cv-status--act { border-left: var(--rule) solid var(--ink-2); color: var(--ink); }
+.cv-status-table td { height: auto; padding-top: var(--space-2); padding-bottom: var(--space-2); vertical-align: top; }
+.cv-status-table td:first-child { font-weight: 400; }
+.cv-status-table .cv-status + div { margin-top: var(--space-1); }
+.cv-c-status { width: 220px; }
+.cv-status-sum td { height: auto; padding-top: 3px; padding-bottom: 3px; }
+.cv-status-sum td:first-child { font-weight: 400; }
+
+.cv-act { margin: 0; padding-left: 22px; }
+.cv-act > li { margin-bottom: var(--space-3); padding-left: 2px; }
+.cv-act > li:last-child { margin-bottom: 0; }
+.cv-act > li::marker { color: var(--ink-muted); font: 400 12px/18px var(--font-mono); }
+.cv-act-target { margin-top: var(--space-1) !important; color: var(--ink-2); }
+.cv-act--brief { margin-top: var(--space-2); }
+.cv-act--brief > li { margin-bottom: var(--space-1); }
+.cv-cols--tight { grid-template-columns: minmax(0, 2fr) minmax(0, 3fr); gap: var(--space-5); }
+@media (max-width: 960px) { .cv-cols--tight { grid-template-columns: minmax(0, 1fr); } }
+
+.cv-sec-h { margin-top: var(--space-4); font: var(--text-heading); color: var(--ink); }
+.cv-group-sec .tq-panel { scroll-margin-top: var(--space-4); }
+.cv-item-n { color: var(--ink-muted); font-variant-numeric: tabular-nums; }
+.cv-item-status { margin-bottom: var(--space-2) !important; }
+.cv-item-dl { display: grid; grid-template-columns: 136px minmax(0, 1fr); gap: var(--space-2) var(--space-3); margin: var(--space-4) 0 0; }
+.cv-item-dl dt { color: var(--ink-muted); }
+.cv-item-dl dd { margin: 0; color: var(--ink-2); }
+.cv-item-assets { margin-top: var(--space-4); }
+.cv-item-assets td { height: auto; padding-top: var(--space-1); padding-bottom: var(--space-1); vertical-align: top; }
+.cv-item-assets td:first-child { font-weight: 400; }
+.cv-item-foot { display: flex; align-items: center; justify-content: space-between; gap: var(--space-3); }
+.cv-item-foot .tq-btn { height: 28px; }
+.cv-builds-cell { max-width: 220px; font-size: 11px !important; line-height: 16px; overflow-wrap: anywhere; }
+.cv-whynot { margin-top: 2px; }
+.cv-whynot summary { color: var(--accent); cursor: pointer; }
+.cv-whynot p { max-width: 60ch; margin-top: var(--space-1); color: var(--ink-2); }
+.cv-terms { display: grid; grid-template-columns: 200px minmax(0, 1fr); gap: var(--space-2) var(--space-4); margin: 0; }
+.cv-terms dt { color: var(--ink); font-weight: 600; }
+.cv-terms dd { max-width: 72ch; margin: 0; color: var(--ink-2); }
+/* A term of migration.yaml where an item first uses it: its meaning is in the tooltip. */
+.cv-term { text-decoration: underline dotted var(--ink-muted); text-decoration-thickness: 1px; text-underline-offset: 3px; cursor: help; }
+
+.cv-group-sub { margin-left: var(--space-2); font-weight: 400; }
+.cv-asset-items { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: var(--space-2); align-items: baseline; margin-bottom: var(--space-3); }
+.cv-question { max-width: 80ch; margin-top: var(--space-3) !important; color: var(--ink); }
+.cv-question .tq-label { margin-right: var(--space-1); }
+.cv-cat-items > li { padding: 3px 0; }
+.cv-folder-line { max-width: 72ch; margin-top: var(--space-2) !important; color: var(--ink-2); }
+.cv-scope-builds { margin-top: var(--space-2); }
+.cv-scope-builds td { height: auto; padding-top: 2px; padding-bottom: 2px; vertical-align: top; }
+.cv-scope-builds td:first-child { font-weight: 400; color: var(--ink); }
+
+/* Documents: the folder's files beside the one shown. */
+.cv-docs { display: grid; grid-template-columns: 248px minmax(0, 1fr); gap: var(--space-5); align-items: start; }
+.cv-doclist { box-sizing: border-box; position: sticky; top: var(--space-4); max-height: calc(100vh - var(--space-4) * 2); overflow-y: auto; padding: var(--space-3) var(--space-3) var(--space-4); background: var(--panel); border: var(--hairline) solid var(--line); border-radius: var(--radius-sm); }
+.cv-doclist ul { list-style: none; margin: 0; padding: 0; }
+.cv-doclist-h { margin: var(--space-4) 0 var(--space-1); color: var(--ink); font: var(--text-body-strong); }
+.cv-doclist a { display: block; margin: 0 calc(var(--space-2) * -1); padding: var(--space-1) var(--space-2); border-radius: var(--radius-sm); color: var(--ink-2); text-decoration: none; overflow-wrap: anywhere; }
+.cv-doclist a:hover { background: var(--panel-alt); color: var(--ink); }
+.cv-doclist a[aria-current="page"] { background: var(--accent-soft); color: var(--ink); box-shadow: inset var(--rule) 0 0 var(--accent); }
+.cv-doclist-name { display: block; }
+.cv-doclist-path { display: block; font-size: 11px; line-height: 16px; color: var(--ink-muted); }
+.cv-doclist > p { margin-top: var(--space-4); }
+.cv-docbody { box-sizing: border-box; min-width: 0; padding: var(--space-5) var(--space-6) var(--space-6); background: var(--panel); border: var(--hairline) solid var(--line); border-radius: var(--radius-sm); }
+.cv-docbody > * + * { margin-top: var(--space-3); }
+.cv-doc-h { padding-bottom: var(--space-3); border-bottom: var(--hairline) solid var(--line); }
+.cv-doc-h > p { max-width: 72ch; margin-top: var(--space-2); }
+.cv-doc-meta { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-1) var(--space-2); font-size: 12px; line-height: 16px; }
+.cv-doc-meta .tq-mono { font-size: 11px; overflow-wrap: anywhere; }
+.cv-doc-dl { height: 28px; margin-left: auto; }
+.cv-docbody > .cv-doc { margin-top: var(--space-5); }
+.cv-folder-list { list-style: none; margin: 0; padding: 0; }
+.cv-folder-list > li { padding: 2px 0; }
+
+/* Markdown, as report-body prose: 72ch for running text, tables and code at full width. */
+.cv-doc { color: var(--ink-2); }
+.cv-md > * + * { margin-top: var(--space-3); }
+.cv-md p, .cv-md li, .cv-md blockquote, .cv-md-h1, .cv-md-h3, .cv-md-h4 { max-width: 72ch; }
+.cv-md ul, .cv-md ol { margin-bottom: 0; padding-left: 24px; }
+.cv-md li + li { margin-top: var(--space-1); }
+.cv-md li > ul, .cv-md li > ol { margin-top: var(--space-1); }
+.cv-md li > p + p { margin-top: var(--space-2); }
+.cv-md blockquote { margin-left: 0; margin-right: 0; padding-left: var(--space-3); border-left: var(--rule) solid var(--line); }
+.cv-md hr { margin: var(--space-5) 0; border: 0; border-top: var(--hairline) solid var(--line); }
+.cv-md a { overflow-wrap: anywhere; }
+.cv-md strong { color: var(--ink); }
+.cv-md :not(pre) > code { padding: 0 3px; border-radius: var(--radius-xs); background: var(--panel-alt); font-size: 13px; line-height: 20px; overflow-wrap: anywhere; }
+.cv-md .cv-ref { font-size: 13px; white-space: normal; }
+.cv-md-h1 { margin-bottom: var(--space-4); color: var(--ink); font: var(--text-report-title); }
+.cv-md-h2 { margin-top: var(--space-6) !important; padding-top: var(--space-4); border-top: var(--hairline) solid var(--line); color: var(--ink); font: 600 18px/24px var(--font-sans); }
+.cv-md-h1 + .cv-md-h2 { margin-top: var(--space-4) !important; }
+.cv-md-h3 { margin-top: var(--space-5) !important; color: var(--ink); font: 600 15px/24px var(--font-sans); }
+.cv-md-h4, .cv-md-h5, .cv-md-h6 { margin-top: var(--space-4) !important; color: var(--ink-muted); font: var(--text-label); letter-spacing: 0.08em; text-transform: uppercase; }
+.cv-md-h1, .cv-md-h2, .cv-md-h3, .cv-md-h4, .cv-md-h5, .cv-md-h6 { scroll-margin-top: var(--space-4); }
+.cv-md-code, .cv-pre { box-sizing: border-box; max-width: 100%; margin: 0; padding: var(--space-3) var(--space-4); overflow-x: auto; background: var(--panel-alt); border: var(--hairline) solid var(--line); border-radius: var(--radius-sm); color: var(--ink); font: var(--text-mono); white-space: pre; tab-size: 4; }
+.cv-pre { margin-top: var(--space-5) !important; background: var(--panel); }
+.cv-pre-comment { color: var(--ink-muted); }
+.cv-md-table { max-width: 100%; overflow-x: auto; border: var(--hairline) solid var(--line); border-radius: var(--radius-sm); }
+.cv-md-table .tq-table { border: 0; border-radius: 0; }
+.cv-md-table td { height: auto; padding-top: 3px; padding-bottom: 3px; vertical-align: top; }
+.cv-md-table td:first-child { font-weight: 400; }
+.cv-md .cv-md-table code { font-size: 12px; line-height: 18px; }
+.cv-md .cv-md-table { font: var(--text-body); }
+.cv-md-deadlink { text-decoration: underline dotted var(--line-strong); text-underline-offset: 3px; cursor: help; }
+.cv-center-cell { text-align: center; }
+
+/* Findings: what the tools found and what became of each finding. */
+.cv-fate-table td { height: auto; padding-top: var(--space-1); padding-bottom: var(--space-1); }
+.cv-fate-table td:first-child { font-weight: 400; }
+.cv-fate-table tfoot td { border-top: var(--hairline) solid var(--line-strong); color: var(--ink); font-weight: 600; }
+.cv-fnd-filters { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2) var(--space-4); margin-bottom: var(--space-3); }
+.cv-chips { display: inline-flex; flex-wrap: wrap; gap: var(--space-1); }
+.cv-select { display: inline-flex; align-items: center; gap: var(--space-2); }
+.cv-select select { height: var(--control-h); padding: 0 var(--space-2); border: var(--hairline) solid var(--line-strong); border-radius: var(--radius-sm); background: var(--panel); color: var(--ink); font: var(--text-body); }
+.cv-rule-table td { height: auto; padding-top: 3px; padding-bottom: 3px; vertical-align: top; }
+.cv-rule-table td:first-child { font-weight: 400; }
+.cv-rule-row .cv-linkbtn { color: var(--ink); text-decoration: none; }
+.cv-rule-row .cv-linkbtn:hover .tq-mono { color: var(--accent); text-decoration: underline; text-underline-offset: 2px; }
+.cv-rule-row .cv-tag { margin-left: var(--space-2); }
+.cv-linkbtn > .cv-chev { vertical-align: -4px; }
+.cv-rule-open > td { padding: var(--space-1) 0 var(--space-3) var(--space-5) !important; background: var(--panel); }
+.cv-rule-open .tq-btn { margin-top: var(--space-2); }
+.cv-setaside { padding: var(--space-3) 0; border-top: var(--hairline) solid var(--line); }
+.cv-tight + .cv-setaside { margin-top: var(--space-3); }
+.cv-setaside-h { display: flex; align-items: baseline; gap: var(--space-2); }
+.cv-setaside-reason { max-width: 80ch; color: var(--ink-2); }
+.cv-setaside-m { display: flex; flex-direction: column; gap: 2px; margin: var(--space-2) 0; padding-left: var(--space-3); border-left: var(--hairline) solid var(--line); }
+.cv-setaside .tq-table { margin-top: var(--space-2); }
+.cv-matcher { font-size: 12px; line-height: 18px; color: var(--ink); overflow-wrap: anywhere; }
+.cv-matcher-re { color: var(--ink-2); }
+.cv-matchers td { height: auto; padding-top: 3px; padding-bottom: 3px; vertical-align: top; }
+.cv-matchers td:first-child { font-weight: 400; }
+.cv-fate { display: inline-flex; flex-wrap: wrap; align-items: center; gap: var(--space-1); }
+.cv-ftable td { height: auto; padding-top: 3px; padding-bottom: 3px; vertical-align: top; }
+.cv-ftable td:first-child { font-weight: 400; }
+.cv-f-where { min-width: 180px; font: var(--text-mono-sm); color: var(--ink); overflow-wrap: anywhere; }
+.cv-f-rule .cv-tag { margin-left: var(--space-2); }
+.cv-f-params { font-size: 11px; line-height: 16px; color: var(--ink-muted); overflow-wrap: anywhere; }
+.cv-f-host { font-size: 11px !important; white-space: nowrap; }
+.cv-exes td { white-space: nowrap; }
+.cv-details > .tq-table { margin-top: var(--space-1); }
+.cv-details > .tq-table td { height: auto; padding-top: 2px; padding-bottom: 2px; }
+.cv-details > .tq-table td:first-child { font-weight: 400; color: var(--ink); }
+.cv-dl + .cv-details, .cv-details + .cv-details { margin-top: var(--space-3); }
+.cv-sub > .cv-md-table { margin-top: var(--space-1); }
+
 /* ---------- Import errors (the error token's one use) and the drop target ---------- */
 .cv-import-error { border-color: var(--error); }
 .cv-error-msg { max-width: 460px; margin: 0 auto var(--space-4) !important; font-size: 13px; line-height: 20px; }
@@ -302,7 +457,9 @@ b, strong { font-weight: 600; }
 .cv-drop-box h3 { font: 600 15px/20px var(--font-sans); color: var(--ink); margin-bottom: var(--space-1); }
 
 @media print {
-  .tq-tabs, .cv-filters, .cv-toolbar, .tq-appbar .tq-btn, .cv-shell-icon { display: none; }
+  .tq-tabs, .cv-filters, .cv-toolbar, .tq-appbar .tq-btn, .cv-shell-icon, .cv-doclist, .cv-doc-dl, .cv-fnd-filters, .cv-item-foot .tq-btn { display: none; }
+  .cv-docs { display: block; }
+  .cv-docbody { border: 0; padding: 0; }
   .cv-work, .cv-work--drawer { display: block; }
   .cv-drawer { position: static; max-height: none; border-left: 0; }
 }

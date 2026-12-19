@@ -2,9 +2,12 @@ import { useCallback, useEffect, useRef, useState } from 'preact/hooks';
 import { parseCbomText } from '../model/load';
 import { buildModel } from '../model/build';
 import { prepare, type Prepared } from '../model/prepare';
+import { chooseCbom, decodeText, type FileSet } from '../model/files';
+import { readDeliverables, withDeliverables } from '../model/folder';
+import { folderDownload, saveBlob, saveFolder, setFromDrop, setFromFiles, setFromPage, setFromServer } from './files';
 import type { PostureKey } from '../model/types';
 import { localDay } from '../posture/posture';
-import { fmtBytes, fmtDate } from '../format';
+import { fmtDate } from '../format';
 import { AppBar, Tabs, Workspace, type TabId, type Theme } from './Shell';
 import { Overview } from './views/Overview';
 import { Assets } from './views/Assets';
@@ -12,6 +15,9 @@ import { AssetPage } from './views/AssetPage';
 import { Components } from './views/Components';
 import { Methodology } from './views/Methodology';
 import { Categories } from './views/Categories';
+import { Migration } from './views/Migration';
+import { Documents } from './views/Documents';
+import { Findings } from './views/Findings';
 import { emptyFilters, type AssetFilters } from './views/filters';
 
 interface Route {
@@ -20,11 +26,13 @@ interface Route {
   asset?: string;
   /** #/components/<key>: a component in the drawer. */
   component?: string;
-  /** #/methodology/<anchor>, #/categories/<category> */
+  /** #/methodology/<anchor>, #/categories/<category>, #/migration/<item> */
   anchor?: string;
+  /** #/documents/<path>: a file of the folder. */
+  doc?: string;
 }
 
-const TABS: TabId[] = ['overview', 'assets', 'categories', 'components', 'methodology'];
+const TABS: TabId[] = ['overview', 'migration', 'assets', 'categories', 'components', 'findings', 'documents', 'methodology'];
 
 function parseHash(hash: string): Route | undefined {
   const parts = hash.replace(/^#\/?/, '').split('/');
@@ -35,6 +43,9 @@ function parseHash(hash: string): Route | undefined {
   if (head === 'components') return { tab: 'components', component: tail };
   if (head === 'methodology') return { tab: 'methodology', anchor: tail };
   if (head === 'categories') return { tab: 'categories', anchor: tail && `cat-${tail}` };
+  if (head === 'migration') return { tab: 'migration', anchor: tail && `item-${tail}` };
+  if (head === 'documents') return { tab: 'documents', doc: tail };
+  if (head === 'findings') return { tab: 'findings', anchor: tail && `fnd-${tail}` };
   if ((TABS as string[]).includes(head)) return { tab: head as TabId };
   return undefined;
 }
@@ -72,14 +83,6 @@ function initialTheme(): Theme {
   return 'light';
 }
 
-/** Decodes the base64 that scripts/embed.mjs writes, back to the file's exact bytes. */
-function fromBase64(s: string): Uint8Array<ArrayBuffer> {
-  const bin = atob(s.replace(/\s+/g, ''));
-  const out = new Uint8Array(bin.length);
-  for (let i = 0; i < bin.length; i++) out[i] = bin.charCodeAt(i);
-  return out;
-}
-
 /**
  * Lets the browser paint between the steps of opening a large file. A tab in
  * the background gets no animation frames, so a short timeout also moves on.
@@ -107,9 +110,11 @@ export function App() {
   const [filters, setFilters] = useState<AssetFilters>(emptyFilters);
   const [selAsset, setSelAsset] = useState<string>();
   const [dragging, setDragging] = useState(false);
-  /** The file as it was read, byte for byte, for Download CBOM. */
+  /** The CBOM as it was read, byte for byte, to download when it was opened alone. */
   const [source, setSource] = useState<{ blob: Blob; name: string }>();
+  const [saving, setSaving] = useState(false);
   const fileInput = useRef<HTMLInputElement>(null);
+  const folderInput = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
     document.documentElement.dataset.theme = theme;
@@ -131,74 +136,93 @@ export function App() {
   const ready = !!prep && !loading;
   useEffect(() => {
     if (route?.anchor) document.getElementById(route.anchor)?.scrollIntoView({ block: 'start' });
-    else if (route?.asset || route?.tab === 'methodology' || route?.tab === 'categories') window.scrollTo(0, 0);
-  }, [route?.tab, route?.asset, route?.anchor, ready]);
+    else if (route?.asset || route?.doc || ['methodology', 'categories', 'migration', 'documents', 'findings'].includes(route?.tab ?? '')) window.scrollTo(0, 0);
+  }, [route?.tab, route?.asset, route?.anchor, route?.doc, ready]);
 
-  const open = useCallback(
-    async (text: string, name: string, blob: Blob) => {
+  /**
+   * Opens the CBOM among the files given (one file, or a folder of
+   * deliverables) and, when there are more files, what cbom-tools writes
+   * beside it.
+   */
+  const openSet = useCallback(
+    async (set: FileSet, cbomPath?: string) => {
       setError(undefined);
+      const path = cbomPath ?? chooseCbom([...set.files.keys()]);
+      const shown = set.folder ? `${set.folder}/${path ?? ''}` : (path ?? set.files.keys().next().value ?? 'files');
+      if (!path || !set.files.has(path)) {
+        setLoading(undefined);
+        setError({
+          title: 'No CBOM among these files',
+          message: `The viewer looks for cbom.cdx.json, or another *.cdx.json or bom.json, at the top of the folder. ${set.files.size} file${set.files.size === 1 ? '' : 's'} given, none of them a CBOM.`,
+          name: set.folder,
+        });
+        return;
+      }
+      const name = path.split('/').pop()!;
+      const more = set.files.size > 1 || !!set.fetch;
+      const total = more ? 5 : 3;
       try {
-        setLoading({ name, done: 0, total: 3, step: 'Reading the JSON' });
+        setLoading({ name: shown, done: 0, total, step: 'Reading the JSON' });
         await nextPaint();
-        const r = parseCbomText(text);
+        const bytes = await set.files.get(path)!.bytes();
+        const r = parseCbomText(decodeText(bytes));
         if (!r.ok) {
           setLoading(undefined);
-          setError({ title: r.title, message: r.message, name });
+          setError({ title: r.title, message: r.message, name: shown });
           return;
         }
-        setLoading({ name, done: 1, total: 3, step: 'Linking assets, components and evidence' });
+        setLoading({ name: shown, done: 1, total, step: 'Linking assets, components and evidence' });
         await nextPaint();
-        const model = buildModel(r.json, r.notices, blob.size);
-        setLoading({ name, done: 2, total: 3, step: 'Classifying quantum posture' });
+        const model = buildModel(r.json, r.notices, bytes.length);
+        setLoading({ name: shown, done: 2, total, step: 'Classifying quantum posture' });
         await nextPaint();
-        const p = prepare(model, name, refDate);
+        let p = prepare(model, name, refDate);
+        if (more) {
+          let done = 3;
+          const d = await readDeliverables(set, path, p, async (step) => {
+            setLoading({ name: shown, done: done++, total, step });
+            await nextPaint();
+          });
+          p = withDeliverables(p, d);
+        }
         setPrep(p);
-        setSource({ blob, name });
+        setSource({ blob: new Blob([bytes], { type: 'application/json' }), name });
         setFilters(emptyFilters());
         setSelAsset(undefined);
         setLoading(undefined);
-        document.title = `${name} · CBOM Viewer`;
-        // Keep the tab the reader is on, unless the address names an asset or component of another file.
+        document.title = `${set.folder ? set.folder + ' · ' : ''}${name} · CBOM Viewer`;
+        // Keep the tab the reader is on, unless the address names something this file doesn't have.
         const r0 = parseHash(location.hash);
-        if (!r0 || (r0.component && !model.nodes.has(r0.component)) || (r0.asset && !model.nodes.get(r0.asset)?.asset)) location.hash = '#/overview';
+        const d = p.deliverables;
+        if (
+          !r0 ||
+          (r0.component && !model.nodes.has(r0.component)) ||
+          (r0.asset && !model.nodes.get(r0.asset)?.asset) ||
+          (r0.tab === 'migration' && !d?.migration) ||
+          (r0.tab === 'findings' && !d?.findings) ||
+          (r0.tab === 'documents' && !d) ||
+          (r0.tab === 'categories' && !p.tq?.categories.length)
+        )
+          location.hash = '#/overview';
       } catch (e) {
         setLoading(undefined);
         setError({
           title: 'This file could not be read',
           message: `The viewer stopped while reading it: ${e instanceof Error ? e.message : String(e)}. The file may be damaged or not a CycloneDX BOM.`,
-          name,
+          name: shown,
         });
       }
     },
     [refDate],
   );
 
-  const openFile = useCallback(
-    async (file: File) => {
-      setLoading({ name: file.name, done: 0, total: 3, step: `Reading ${fmtBytes(file.size)}` });
-      try {
-        const text = await file.text();
-        await open(text, file.name, file);
-      } catch (e) {
-        setLoading(undefined);
-        setError({ title: 'This file could not be opened', message: e instanceof Error ? e.message : String(e), name: file.name });
-      }
-    },
-    [open],
-  );
-
   // A CBOM embedded in the page (scripts/embed.mjs), or ?cbom= next to it when served over http(s).
   useEffect(() => {
-    const el = document.getElementById('cbom-data');
-    const embedded = el?.textContent?.trim();
-    if (el && embedded) {
-      const name = el.dataset.name || 'embedded CBOM';
-      try {
-        const bytes: Uint8Array<ArrayBuffer> = el.dataset.encoding === 'base64' ? fromBase64(embedded) : new TextEncoder().encode(embedded);
-        void open(new TextDecoder().decode(bytes), name, new Blob([bytes], { type: 'application/json' }));
-      } catch (e) {
-        setError({ title: 'The CBOM inside this page is damaged', message: e instanceof Error ? e.message : String(e), name });
-      }
+    const page = setFromPage();
+    if (page) {
+      void openSet(page.set, page.cbomPath).catch((e: unknown) =>
+        setError({ title: 'The CBOM inside this page is damaged', message: e instanceof Error ? e.message : String(e), name: page.cbomPath }),
+      );
       return;
     }
     const param = new URLSearchParams(location.search).get('cbom');
@@ -226,14 +250,14 @@ export function App() {
     fetch(url, { credentials: 'same-origin' })
       .then(async (res) => {
         if (!res.ok) throw new Error(`the server answered ${res.status} ${res.statusText}`.trim());
-        const blob = await res.blob();
-        await open(await blob.text(), name, blob);
+        const served = setFromServer(url, await res.blob());
+        await openSet(served.set, served.cbomPath);
       })
       .catch((e: unknown) => {
         setLoading(undefined);
         setError({ title: 'The CBOM could not be fetched', message: `${url.pathname}: ${e instanceof Error ? e.message : String(e)}.`, name });
       });
-  }, [open]);
+  }, [openSet]);
 
   // Drop a file anywhere on the window.
   useEffect(() => {
@@ -260,8 +284,9 @@ export function App() {
       e.preventDefault();
       depth = 0;
       setDragging(false);
-      const f = e.dataTransfer!.files[0];
-      if (f) void openFile(f);
+      setFromDrop(e.dataTransfer!)
+        .then((set) => (set.files.size ? openSet(set) : undefined))
+        .catch((err: unknown) => setError({ title: 'What was dropped could not be read', message: err instanceof Error ? err.message : String(err) }));
     };
     window.addEventListener('dragenter', enter);
     window.addEventListener('dragover', over);
@@ -273,20 +298,26 @@ export function App() {
       window.removeEventListener('dragleave', leave);
       window.removeEventListener('drop', drop);
     };
-  }, [openFile]);
+  }, [openSet]);
 
   const pickFile = () => fileInput.current?.click();
+  const pickFolder = () => folderInput.current?.click();
 
-  const download = () => {
-    if (!source) return;
-    const url = URL.createObjectURL(source.blob);
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = source.name;
-    document.body.appendChild(a);
-    a.click();
-    a.remove();
-    setTimeout(() => URL.revokeObjectURL(url), 10_000);
+  /** What was opened is what is saved: the CBOM alone, or its whole folder. */
+  const download = async () => {
+    const d = prep?.deliverables;
+    if (!d) {
+      if (source) saveBlob(source.blob, source.name);
+      return;
+    }
+    setSaving(true);
+    try {
+      await saveFolder(d.set, d.cbomPath);
+    } catch (e) {
+      setError({ title: 'The folder could not be downloaded', message: e instanceof Error ? e.message : String(e), name: d.folder });
+    } finally {
+      setSaving(false);
+    }
   };
 
   const showAssets = (patch: Partial<AssetFilters>) => {
@@ -315,14 +346,14 @@ export function App() {
           <div class="tq-progress">
             <span style={{ width: `${Math.round((100 * loading.done) / loading.total)}%` }} />
           </div>
-          <div class="small cv-muted cv-gap-top">The file is read in this browser and stays on this computer.</div>
+          <div class="small cv-muted cv-gap-top">The files are read in this browser and stay on this computer.</div>
         </div>
       </Workspace>
     );
   } else if (error && !prep) {
     body = (
       <Workspace>
-        <ErrorState error={error} onOpen={pickFile} />
+        <ErrorState error={error} onOpen={pickFile} onOpenFolder={pickFolder} />
       </Workspace>
     );
   } else if (showingEmpty) {
@@ -331,11 +362,14 @@ export function App() {
         <div class="tq-empty cv-center">
           <h3>No CBOM open yet</h3>
           <p>
-            Open a CycloneDX 1.6 or 1.7 cryptography bill of materials in JSON, or drop it on this window. It is read in this browser and never leaves this
-            computer.
+            Open a CycloneDX 1.6 or 1.7 cryptography bill of materials in JSON, or the folder it came in, with the deliverables beside it, or drop either
+            on this window. Files are read in this browser and never leave this computer.
           </p>
           <button type="button" class="tq-btn tq-btn--primary" onClick={pickFile}>
             Open CBOM
+          </button>{' '}
+          <button type="button" class="tq-btn" onClick={pickFolder}>
+            Open a folder
           </button>{' '}
           <a class="tq-btn" href="#/methodology">
             How the viewer reads a CBOM
@@ -395,6 +429,40 @@ export function App() {
         )}
       </Workspace>
     );
+  } else if (tab === 'migration') {
+    body = (
+      <Workspace>
+        {prep.deliverables?.migration ? (
+          <Migration prep={prep} onList={(item) => showAssets({ item: new Set([item]), groupBy: 'posture' })} />
+        ) : (
+          <NotInFolder what="No migration items" file="migration.yaml" prep={prep} />
+        )}
+      </Workspace>
+    );
+  } else if (tab === 'documents') {
+    body = (
+      <Workspace>
+        {prep.deliverables ? (
+          <Documents
+            prep={prep}
+            path={route?.doc}
+            onOpenCbom={(path) => {
+              const set = prep.deliverables!.set;
+              location.hash = '#/overview';
+              void openSet(set, path);
+            }}
+          />
+        ) : (
+          <NotInFolder what="No documents" file="summary.md or report.md" prep={prep} />
+        )}
+      </Workspace>
+    );
+  } else if (tab === 'findings') {
+    body = (
+      <Workspace>
+        {prep.deliverables?.findings ? <Findings prep={prep} /> : <NotInFolder what="No findings" file="findings/*.json" prep={prep} />}
+      </Workspace>
+    );
   } else if (tab === 'assets') {
     body = <Assets prep={prep} filters={filters} setFilters={setFilters} selected={selAsset} setSelected={setSelAsset} />;
   } else {
@@ -413,14 +481,23 @@ export function App() {
         crumb={
           prep
             ? {
-                file: prep.fileName,
+                file: prep.deliverables?.folder ? `${prep.deliverables.folder}/${prep.deliverables.cbomPath}` : prep.fileName,
                 scope: sys ? `${sys.name}${sys.version ? ' ' + sys.version : ''}` : 'system not stated',
                 date: fmtDate(prep.model.doc.timestamp),
               }
             : undefined
         }
         onOpen={pickFile}
-        onDownload={source && prep && !loading ? download : undefined}
+        onOpenFolder={pickFolder}
+        download={
+          source && prep && !loading
+            ? {
+                ...(prep.deliverables ? folderDownload(prep.deliverables.set) : { label: 'Download CBOM', title: 'The file as it was opened' }),
+                busy: saving,
+                run: () => void download(),
+              }
+            : undefined
+        }
         theme={theme}
         onTheme={() => setTheme(theme === 'light' ? 'dark' : 'light')}
       />
@@ -428,9 +505,23 @@ export function App() {
         active={loading || showingEmpty ? undefined : tab}
         enabled={!!prep && !loading}
         counts={
-          prep ? { assets: prep.model.assets.length, categories: prep.tq?.categories.length, components: prep.model.others.length + (sys ? 1 : 0) } : undefined
+          prep
+            ? {
+                assets: prep.model.assets.length,
+                categories: prep.tq?.categories.length,
+                components: prep.model.others.length + (sys ? 1 : 0),
+                migration: prep.deliverables?.migration?.items.length,
+                findings: prep.deliverables?.findings?.all.length,
+                documents: prep.deliverables?.files.filter((f) => f.role !== 'cbom').length,
+              }
+            : undefined
         }
-        categories={!!prep?.tq?.categories.length}
+        has={{
+          categories: !!prep?.tq?.categories.length,
+          migration: !!prep?.deliverables?.migration,
+          findings: !!prep?.deliverables?.findings,
+          documents: !!prep?.deliverables?.files.some((f) => f.role !== 'cbom'),
+        }}
       />
       <div class="cv-body">
         {error && prep && !loading && <ErrorBanner error={error} onDismiss={() => setError(undefined)} />}
@@ -439,22 +530,38 @@ export function App() {
       <input
         ref={fileInput}
         type="file"
-        accept=".json,.cdx,.xml,application/json"
+        accept=".json,.cdx,.xml,.yaml,.yml,.md,application/json"
+        multiple
         class="cv-sr"
         tabIndex={-1}
         aria-hidden="true"
         onChange={(e) => {
           const input = e.target as HTMLInputElement;
-          const f = input.files?.[0];
+          const files = input.files ? [...Array.from(input.files)] : [];
           input.value = '';
-          if (f) void openFile(f);
+          if (files.length) void openSet(setFromFiles(files));
+        }}
+      />
+      <input
+        ref={folderInput}
+        type="file"
+        // true, not '': Preact sets the DOM property, where '' means false and the picker takes files only.
+        {...{ webkitdirectory: true }}
+        class="cv-sr"
+        tabIndex={-1}
+        aria-hidden="true"
+        onChange={(e) => {
+          const input = e.target as HTMLInputElement;
+          const files = input.files ? [...Array.from(input.files)] : [];
+          input.value = '';
+          if (files.length) void openSet(setFromFiles(files));
         }}
       />
       {dragging && (
         <div class="cv-drop" aria-hidden="true">
           <div class="cv-drop-box">
-            <h3>Drop the CBOM to open it</h3>
-            <p>A CycloneDX JSON file. It is read here and stays on this computer.</p>
+            <h3>Drop the CBOM, or its folder, to open it</h3>
+            <p>A CycloneDX JSON file, or the folder with its deliverables. They are read here and stay on this computer.</p>
           </div>
         </div>
       )}
@@ -462,7 +569,7 @@ export function App() {
   );
 }
 
-function ErrorState({ error, onOpen }: { error: ImportError; onOpen: () => void }) {
+function ErrorState({ error, onOpen, onOpenFolder }: { error: ImportError; onOpen: () => void; onOpenFolder: () => void }) {
   return (
     <div class="tq-empty cv-center cv-import-error" role="alert">
       <h3>{error.title}</h3>
@@ -470,6 +577,9 @@ function ErrorState({ error, onOpen }: { error: ImportError; onOpen: () => void 
       <p class="tq-field-msg cv-error-msg">{error.message}</p>
       <button type="button" class="tq-btn tq-btn--primary" onClick={onOpen}>
         Open another file
+      </button>{' '}
+      <button type="button" class="tq-btn" onClick={onOpenFolder}>
+        Open a folder
       </button>
     </div>
   );
@@ -488,6 +598,21 @@ function ErrorBanner({ error, onDismiss }: { error: ImportError; onDismiss: () =
       <button type="button" class="tq-btn tq-btn--ghost" onClick={onDismiss}>
         Dismiss
       </button>
+    </div>
+  );
+}
+
+/** A view whose file is not among those opened. */
+function NotInFolder({ what, file, prep }: { what: string; file: string; prep: Prepared }) {
+  return (
+    <div class="tq-empty cv-center">
+      <h3>{what} beside this CBOM</h3>
+      <p>
+        This view shows {file} from the CBOM's folder. {prep.deliverables ? 'The folder opened has none.' : `${prep.fileName} was opened alone: open its folder to see it.`}
+      </p>
+      <a class="tq-btn" href="#/overview">
+        Back to the overview
+      </a>
     </div>
   );
 }

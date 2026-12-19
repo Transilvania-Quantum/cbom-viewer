@@ -13,7 +13,10 @@ export interface AssetFilters {
   basis: Set<string>;
   build: Set<string>;
   weakness: Set<string>;
-  groupBy: 'posture' | 'type' | 'category' | 'none';
+  /** Stage 3, from migration.yaml: the item's status, and the item. */
+  status: Set<string>;
+  item: Set<string>;
+  groupBy: 'posture' | 'type' | 'category' | 'item' | 'none';
   compact: boolean;
 }
 
@@ -21,6 +24,8 @@ export const NO_PROVIDER = '\u0000none';
 /** The value of a facet our properties leave unstated. */
 export const NOT_STATED = '\u0000not stated';
 export const HAS_WEAKNESS = 'yes';
+/** The value of the migration facets for an asset no item names. */
+export const NO_ITEM = '\u0000no item';
 
 export function emptyFilters(): AssetFilters {
   return {
@@ -33,12 +38,14 @@ export function emptyFilters(): AssetFilters {
     basis: new Set(),
     build: new Set(),
     weakness: new Set(),
+    status: new Set(),
+    item: new Set(),
     groupBy: 'posture',
     compact: false,
   };
 }
 
-export const FACETS = ['posture', 'kind', 'subtype', 'provider', 'category', 'basis', 'build', 'weakness'] as const;
+export const FACETS = ['posture', 'status', 'item', 'kind', 'subtype', 'provider', 'category', 'basis', 'build', 'weakness'] as const;
 export type Facet = (typeof FACETS)[number];
 
 export interface Match {
@@ -65,8 +72,11 @@ export function matchQuery(prep: Prepared, a: Node, q: string): Match | undefine
 export function facetValues(prep: Prepared, a: Node): Record<Facet, string[]> {
   const prov = prep.providers.get(a.key) ?? [];
   const t = prep.tq?.nodes.get(a.key);
+  const items = prep.deliverables?.itemsOf.get(a.key) ?? [];
   return {
     posture: [postureOf(prep, a.key)],
+    status: items.length ? [...new Set(items.map((i) => i.status))] : [NO_ITEM],
+    item: items.length ? items.map((i) => i.id) : [NO_ITEM],
     kind: [prep.kind.get(a.key) ?? 'not stated'],
     subtype: [prep.subtype.get(a.key) ?? 'not stated'],
     provider: prov.length ? prov.map((p) => p.key) : [NO_PROVIDER],

@@ -8,6 +8,7 @@ import { fmtInt, plural } from '../../format';
 import { assetHref, AssetToken, Panel, tokenParams } from '../parts/bits';
 import { PostureBar } from '../parts/posture';
 import { LinkedText } from '../parts/tq';
+import { itemHref, StatusTag } from '../parts/migration';
 
 const WORD: Record<PostureKey, string> = {
   unknown: 'not assessed',
@@ -126,6 +127,10 @@ function CategorySection({ prep, row, onList }: { prep: Prepared; row: CategoryR
       (a.ref ?? '').localeCompare(b.ref ?? ''),
   );
   const params = tokenParams(sorted);
+  const d = prep.deliverables;
+  const question = d?.scope?.questions.get(row.id);
+  const m = d?.migration;
+  const items = m ? m.items.filter((i) => row.assets.some((a) => d!.itemsOf.get(a.key)?.includes(i))) : [];
   return (
     <Panel
       id={`cat-${row.id}`}
@@ -144,6 +149,11 @@ function CategorySection({ prep, row, onList }: { prep: Prepared; row: CategoryR
           <PostureBar counts={c} inline legend={false} label={row.label} />
           <span class="small cv-muted">{countsLine(c)}</span>
         </div>
+      )}
+      {question && (
+        <p class="cv-question">
+          <span class="tq-label">Question</span> {question}
+        </p>
       )}
       {row.check?.answer ? (
         <p class="report-body cv-answer">
@@ -166,6 +176,24 @@ function CategorySection({ prep, row, onList }: { prep: Prepared; row: CategoryR
               <AssetToken key={a.key} node={a} p={postureOf(prep, a.key)} href={assetHref(a.key)} param={params.get(a.key)} title={a.description} />
             ))}
           </div>
+        </div>
+      )}
+      {m && items.length > 0 && (
+        <div class="cv-sub">
+          <div class="tq-label">Its migration items</div>
+          <ul class="cv-plain cv-cat-items">
+            {items.map((i) => {
+              const n = row.assets.filter((a) => d!.itemsOf.get(a.key)?.includes(i)).length;
+              return (
+                <li key={i.id}>
+                  <a href={itemHref(i.id)}>
+                    {i.n}. {i.title}
+                  </a>{' '}
+                  <StatusTag m={m} status={i.status} /> <span class="small cv-muted">{n === i.assets.length ? `all ${plural(n, 'asset')}` : `${fmtInt(n)} of its ${plural(i.assets.length, 'asset')}`}</span>
+                </li>
+              );
+            })}
+          </ul>
         </div>
       )}
     </Panel>

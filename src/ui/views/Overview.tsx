@@ -13,6 +13,10 @@ import { postureOf } from '../../model/prepare';
 import { midTrunc } from '../../format';
 import { WeaknessList } from '../parts/tq';
 import { CategoryMultiples, categoryRows } from './Categories';
+import { capital, itemHref, StatusTag, statusOf } from '../parts/migration';
+import { FATE_WORDS } from '../parts/findings';
+import { FATES } from '../../model/findings';
+import { docHref } from './Documents';
 
 const KIND_PLURAL: Record<string, [string, string]> = {
   algorithm: ['algorithm', 'algorithms'],
@@ -145,13 +149,15 @@ export function Overview({
         </p>
       </Panel>
 
+      {prep.deliverables?.migration && <MigrationPanel prep={prep} />}
+
       {cats.length > 0 && (
         <Panel title="By category" right={<a href="#/categories" class="small">The checklist, category by category</a>}>
           <CategoryMultiples prep={prep} rows={cats} />
         </Panel>
       )}
 
-      {tq && <AnalysisPanels prep={prep} onWeakness={onWeakness} />}
+      {(tq || prep.deliverables?.findings) && <AnalysisPanels prep={prep} onWeakness={onWeakness} />}
 
       <DocumentPanels prep={prep} />
     </div>
@@ -160,12 +166,14 @@ export function Overview({
 
 /** What our metadata properties say about the analysis, the weaknesses found, and what is there but unused. */
 function AnalysisPanels({ prep, onWeakness }: { prep: Prepared; onWeakness: () => void }) {
-  const tq = prep.tq!;
-  const d = tq.doc;
+  const d: NonNullable<Prepared['tq']>['doc'] = prep.tq?.doc ?? { builds: [], surfaces: [], code: { include: [], exclude: [] }, release: [], binaries: [], runs: [], notRun: [], checklist: [], unused: [], read: new Set() };
   const model = prep.model;
-  const weak = model.assets.flatMap((a) => (tq.nodes.get(a.key)?.weaknesses ?? []).map((w) => ({ a, w })));
+  const weak = model.assets.flatMap((a) => (prep.tq?.nodes.get(a.key)?.weaknesses ?? []).map((w) => ({ a, w })));
   const ran = d.runs.length + d.notRun.length;
-  const hasAnalysis = d.builds.length || d.build || d.surfaces.length || d.code.inScope !== undefined || d.release.length || d.binaries.length || ran || d.sourceCommit;
+  const dl = prep.deliverables;
+  const x = dl?.findings;
+  const scope = dl?.scope;
+  const hasAnalysis = d.builds.length || d.build || d.surfaces.length || d.code.inScope !== undefined || d.release.length || d.binaries.length || ran || d.sourceCommit || x || scope;
   if (!hasAnalysis && !weak.length && !d.unused.length) return null;
   return (
     <>
@@ -210,6 +218,34 @@ function AnalysisPanels({ prep, onWeakness }: { prep: Prepared; onWeakness: () =
                 <dt>Builds</dt>
                 <dd>
                   {fmtInt(d.builds.length)}: <span class="tq-mono cv-wrap">{d.builds.join(', ')}</span>
+                  {scope && scope.builds.length > 0 && (
+                    <details class="cv-details">
+                      <summary>What each is (scope.yaml)</summary>
+                      <table class="tq-table tq-table--compact cv-scope-builds">
+                        <thead>
+                          <tr>
+                            <th>Build</th>
+                            <th>System</th>
+                            <th>Release file</th>
+                            <th>Signed with</th>
+                          </tr>
+                        </thead>
+                        <tbody>
+                          {scope.builds.map((b) => (
+                            <tr key={b.host}>
+                              <td class="tq-mono">{b.host}</td>
+                              <td>{[b.os, b.arch].filter(Boolean).join(', ')}</td>
+                              <td class="tq-mono small">
+                                {b.artifact}
+                                {b.installer && <div>{b.installer}</div>}
+                              </td>
+                              <td>{b.signing ?? <span class="cv-absent">not signed</span>}</td>
+                            </tr>
+                          ))}
+                        </tbody>
+                      </table>
+                    </details>
+                  )}
                 </dd>
               </>
             )}
@@ -298,6 +334,26 @@ function AnalysisPanels({ prep, onWeakness }: { prep: Prepared; onWeakness: () =
                 </dd>
               </>
             )}
+            {x && (
+              <>
+                <dt>Findings</dt>
+                <dd>
+                  <a href="#/findings">{plural(x.all.length, 'finding')}</a>:{' '}
+                  {FATES.filter((f) => x.fate.includes(f))
+                    .map((f) => `${fmtInt(x.fate.filter((y) => y === f).length)} ${FATE_WORDS[f].label.toLowerCase()}`)
+                    .join(', ')}
+                </dd>
+              </>
+            )}
+            {scope && (scope.outputPolicy.never.length > 0 || scope.outputPolicy.only.length > 0) && (
+              <>
+                <dt>Output policy</dt>
+                <dd>
+                  {scope.outputPolicy.never.length > 0 && <>The tools never record {joinWords(scope.outputPolicy.never)}. </>}
+                  {scope.outputPolicy.only.length > 0 && <>They record only {joinWords(scope.outputPolicy.only)}.</>}
+                </dd>
+              </>
+            )}
           </dl>
         </Panel>
       ) : (
@@ -355,6 +411,57 @@ function AnalysisPanels({ prep, onWeakness }: { prep: Prepared; onWeakness: () =
   );
 }
 
+function joinWords(l: string[]) {
+  return l.length < 2 ? l.join('') : `${l.slice(0, -1).join(', ')} or ${l[l.length - 1]}`;
+}
+
+/** Stage 3: migration.yaml in brief: the items by status, and the work, most exposed first. */
+function MigrationPanel({ prep }: { prep: Prepared }) {
+  const d = prep.deliverables!;
+  const m = d.migration!;
+  const counts = m.statuses.map((s) => ({ s, items: m.items.filter((i) => i.status === s.id) })).filter((x) => x.items.length);
+  const act = m.items.filter((i) => statusOf(m, i.status).act);
+  const assetsIn = (items: typeof m.items) => new Set(items.flatMap((i) => i.assets)).size;
+  return (
+    <Panel title="Migration" right={<a href="#/migration" class="small">All {plural(m.items.length, 'item')}</a>} foot="TQ’s decisions, from migration.yaml: one item per use of cryptography, each with what to do and who can do it.">
+      <div class="cv-cols cv-cols--tight">
+        <table class="tq-table tq-table--compact cv-status-sum">
+          <thead>
+            <tr>
+              <th>Status</th>
+              <th class="num">Items</th>
+              <th class="num">Assets</th>
+            </tr>
+          </thead>
+          <tbody>
+            {counts.map(({ s, items }) => (
+              <tr key={s.id}>
+                <td title={capital(s.label)}>
+                  <StatusTag m={m} status={s.id} />
+                </td>
+                <td class="num tq-mono">{fmtInt(items.length)}</td>
+                <td class="num tq-mono">{fmtInt(assetsIn(items))}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+        {act.length > 0 && (
+          <div>
+            <div class="tq-label">{m.wording.actHeading.replace(/:$/, '')}</div>
+            <ol class="cv-act cv-act--brief">
+              {act.map((i) => (
+                <li key={i.id}>
+                  <a href={itemHref(i.id)}>{i.title}</a> <StatusTag m={m} status={i.status} />
+                </li>
+              ))}
+            </ol>
+          </div>
+        )}
+      </div>
+    </Panel>
+  );
+}
+
 function Artifacts({ list, what, whats }: { list: { name: string; hash?: string }[]; what: string; whats: string }) {
   return (
     <>
@@ -386,6 +493,7 @@ function Header({ prep, title }: { prep: Prepared; title: string }) {
       </div>
       <h1 class="report-title cv-title">{title}</h1>
       {sys?.description && <p class="report-body cv-lede">{sys.description}</p>}
+      {prep.deliverables && <FolderLine prep={prep} />}
       {model.notices.map((n) => (
         <p key={n} class="small cv-notice">
           {n}
@@ -609,5 +717,55 @@ function DocumentPanels({ prep }: { prep: Prepared }) {
         )}
       </Panel>
     </div>
+  );
+}
+
+/** Stage 3: what came beside the CBOM, and where to start reading. */
+function FolderLine({ prep }: { prep: Prepared }) {
+  const d = prep.deliverables!;
+  const summary = d.files.find((f) => f.path.toLowerCase() === 'summary.md');
+  const report = d.files.find((f) => f.path.toLowerCase() === 'report.md');
+  const parts = [
+    d.migration && <a href="#/migration">{plural(d.migration.items.length, 'migration item')}</a>,
+    d.findings && <a href="#/findings">{plural(d.findings.all.length, 'finding')}</a>,
+    d.files.some((f) => f.role === 'document') && <a href="#/documents">{plural(d.files.filter((f) => f.role === 'document').length, 'document')}</a>,
+  ].filter(Boolean);
+  return (
+    <p class="cv-folder-line">
+      Opened with {d.folder ? <>its folder, <span class="tq-mono">{d.folder}</span></> : 'the files beside it'}
+      {parts.length > 0 && (
+        <>
+          :{' '}
+          {parts.map((p, i) => (
+            <span key={i}>
+              {i > 0 && (i === parts.length - 1 ? ' and ' : ', ')}
+              {p}
+            </span>
+          ))}
+        </>
+      )}
+      .
+      {summary && (
+        <>
+          {' '}
+          Start with <a href={docHref(summary.path)}>the summary</a>, written by people
+          {report && (
+            <>
+              , then <a href={docHref(report.path)}>the report</a>
+            </>
+          )}
+          .
+        </>
+      )}
+      {d.notices.length > 0 && (
+        <span class="cv-notice cv-block small">
+          {d.notices.map((n, i) => (
+            <span key={i} class="cv-block">
+              <span class="tq-mono">{n.path}</span> {n.message}
+            </span>
+          ))}
+        </span>
+      )}
+    </p>
   );
 }

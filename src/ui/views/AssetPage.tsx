@@ -14,6 +14,8 @@ import { RawProperties } from '../parts/props';
 import { codeHref } from './AssetDrawer';
 import { categoryLabel, type TqFacts } from '../../model/tq';
 import { basisWords, BuildsTable, LevelSources, WeaknessList } from '../parts/tq';
+import { glossaryOf, ItemLinks, withTerms } from '../parts/migration';
+import { FindingTable, MatcherText } from '../parts/findings';
 
 export function AssetPage({ prep, node }: { prep: Prepared; node: Node }) {
   const r = prep.postures.get(node.key)!;
@@ -26,6 +28,9 @@ export function AssetPage({ prep, node }: { prep: Prepared; node: Node }) {
   const prov = prep.providers.get(node.key) ?? [];
   const parent = node.parent ? m.nodes.get(node.parent) : undefined;
   const t = prep.tq?.nodes.get(node.key);
+  const mig = prep.deliverables?.migration;
+  const items = prep.deliverables?.itemsOf.get(node.key) ?? [];
+  const whyInferred = mig?.inferred.get(node.ref ?? node.key);
 
   return (
     <div class="cv-page">
@@ -54,6 +59,12 @@ export function AssetPage({ prep, node }: { prep: Prepared; node: Node }) {
             </span>
           )}
         </div>
+        {mig && (
+          <div class="cv-asset-items">
+            <span class="tq-label">{items.length > 1 ? 'Migration items' : 'Migration item'}</span>
+            <span>{items.length ? <ItemLinks m={mig} items={items} status /> : <span class="cv-absent">in no item of migration.yaml</span>}</span>
+          </div>
+        )}
         {node.description ? (
           <p class="report-body cv-lede">
             {node.description}
@@ -185,6 +196,7 @@ export function AssetPage({ prep, node }: { prep: Prepared; node: Node }) {
           <Panel title="How it is known">
             <dl class="cv-dl">
               <Row k="Basis" v={basisWords(t.basis)} />
+              {whyInferred && <Row k="Why not measured" v={withTerms(whyInferred, mig && glossaryOf(mig))} />}
               {t.catchAll !== undefined && <Row k="Catch-all hits" v={`${fmtInt(t.catchAll)}, counted and not listed: crypto words and header names that point to it`} />}
             </dl>
             {t.builds && (
@@ -206,6 +218,7 @@ export function AssetPage({ prep, node }: { prep: Prepared; node: Node }) {
 
       <Connections prep={prep} node={node} />
       <WhereFound prep={prep} node={node} />
+      <FindingsOfAsset prep={prep} node={node} />
 
       <div class="cv-cols">
         <WhoSaidSo prep={prep} node={node} />
@@ -639,6 +652,60 @@ function WhoSaidSo({ prep, node }: { prep: Prepared; node: Node }) {
             </li>
           ))}
         </ul>
+      )}
+    </Panel>
+  );
+}
+
+/**
+ * Stage 3, with the inventory and the findings files: the matchers that bind
+ * findings to the asset, and its catch-all hits, which the CBOM counts but
+ * doesn't list.
+ */
+function FindingsOfAsset({ prep, node }: { prep: Prepared; node: Node }) {
+  const d = prep.deliverables;
+  const entry = node.ref ? d?.inventory?.byId.get(node.ref) : undefined;
+  const x = d?.findings;
+  const [showHits, setShowHits] = useState(false);
+  if (!entry && !x) return null;
+  const hits = x?.byNode.get(node.key)?.catchAll ?? [];
+  return (
+    <Panel title="How its findings were chosen" right={<span class="small cv-muted">inventory.yaml{x ? ' and the findings files' : ''}</span>}>
+      {entry ? (
+        <>
+          <p class="small cv-muted cv-tight">
+            The inventory's matchers for <span class="tq-mono">{entry.id}</span>: a finding is its evidence when it fits one of them (the rule, a file or a folder ending in /, every parameter; a key ending in ~ is a pattern the whole value must fit).
+          </p>
+          <table class="tq-table tq-table--compact cv-matchers">
+            <thead>
+              <tr>
+                <th>Matcher</th>
+                {x && <th class="num">Findings</th>}
+              </tr>
+            </thead>
+            <tbody>
+              {entry.matchers.map((m, i) => (
+                <tr key={i}>
+                  <td>
+                    <MatcherText m={m} />
+                  </td>
+                  {x && <td class="num tq-mono">{fmtInt(x.matcherHits.get(m) ?? 0)}</td>}
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </>
+      ) : (
+        <p class="small cv-muted">The inventory has no entry with this bom-ref.</p>
+      )}
+      {x && hits.length > 0 && (
+        <div class="cv-sub">
+          <button type="button" class="cv-linkbtn" aria-expanded={showHits} onClick={() => setShowHits(!showHits)}>
+            <Chevron open={showHits} /> {plural(hits.length, 'catch-all hit')}
+          </button>
+          <span class="small cv-muted"> · crypto words and header names its matchers claim, which the CBOM counts and doesn't list</span>
+          {showHits && <FindingTable prep={prep} list={hits} fate={false} />}
+        </div>
       )}
     </Panel>
   );

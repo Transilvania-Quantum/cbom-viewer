@@ -53,6 +53,26 @@ const TQ_PROPS: [string, string, string][] = [
   ['image', 'tools', 'The tool’s container image, beside the tool.'],
 ];
 
+/** The files cbom-tools writes beside the CBOM, and what the viewer does with each (Stage 3). */
+const DELIVERABLES: [string, string][] = [
+  [
+    'migration.yaml',
+    'The Migration view: each item with its status, what is known, who can fix it, what to move to and the assets it concerns, in the order of report.md (by group, then by status). An asset’s items are on its page and in the drawer, and Assets can filter and group by item.',
+  ],
+  [
+    'inventory.yaml',
+    'The matchers that bind findings to each asset and library, and the findings set aside: not cryptography (false_positives) or present but unused, each with its reason. On the Findings view and the asset page.',
+  ],
+  ['findings/*.json', 'The Findings view: every finding of each surface, what became of it, and what the run says about itself: the tools, the commit, the files scanned, the builds run.'],
+  ['scope.yaml', 'The question behind each category, the builds with their targets, the output policy and who did the analysis: on the Overview and the Categories view.'],
+  [
+    'summary.md, report.md, provenance.md, README.md',
+    'Documents, as written, with links between them and to the assets they name. HTML in them is shown as text, and images are not loaded.',
+  ],
+  ['evidence/*, builds/*', 'Listed in Documents. A build’s CBOM opens in the viewer with the same files, its findings narrowed to that build.'],
+  ['levels.yaml, checklist.yaml', 'Shown as written. The CBOM already carries what they say (each algorithm’s levels, each category’s answer), and the viewer reads it there.'],
+];
+
 export function Methodology({ prep, refDate }: { prep?: Prepared; refDate: string }) {
   return (
     <div class="cv-stack cv-method">
@@ -182,6 +202,55 @@ export function Methodology({ prep, refDate }: { prep?: Prepared; refDate: strin
         </table>
       </Panel>
 
+      <Panel
+        title="The files beside the CBOM"
+        id="deliverables"
+        right={<span class="small cv-muted">{prep?.deliverables ? `${prep.deliverables.files.length} files opened with ${prep.fileName}` : 'open a folder to read them'}</span>}
+      >
+        <p class="report-body cv-prose">
+          cbom-tools writes the CBOM with the decisions and documents behind it. Opened as a folder, or embedded with it, the viewer reads them too. They are
+          TQ’s decisions, reviewed by people; the posture beside each asset stays the viewer’s, from NIST’s decisions.
+        </p>
+        <table class="tq-table tq-table--compact cv-tq-props cv-files-table">
+          <thead>
+            <tr>
+              <th>File</th>
+              <th>What the viewer does with it</th>
+            </tr>
+          </thead>
+          <tbody>
+            {DELIVERABLES.map(([f, what]) => (
+              <tr key={f}>
+                <td class="tq-mono">{f}</td>
+                <td>{what}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+        <div class="cv-sub report-body cv-prose">
+          <div class="tq-label">How a finding is bound to an asset</div>
+          <p>
+            An inventory entry claims a finding when one of its matchers holds: the same rule; a <code>path</code> equal to the finding’s file, or a folder
+            that holds it when the path ends in <code>/</code>; every other key equal to the finding’s parameter, compared as text; a key ending in{' '}
+            <code>~</code> a pattern, in Python’s syntax, that the whole value must match. These are cbom-tools’ rules, written again in the viewer, which
+            shares no code with cbom-tools.
+          </p>
+          <p>
+            A finding the CBOM cites as an occurrence is evidence. A catch-all rule finds a name wherever it appears: its hits are counted toward the asset,
+            not listed. The rest is set aside by the inventory, as not cryptography or as present but unused. In a build’s CBOM, findings claimed for
+            assets of other builds are shown as not in this CBOM. A finding none of these accounts for is shown as such.
+          </p>
+        </div>
+        <div class="cv-sub report-body cv-prose">
+          <div class="tq-label">The self-check</div>
+          <p>
+            With the CBOM, the inventory and the findings open together, the viewer checks its reading against the CBOM: every occurrence must name a
+            finding, the matchers must bind the same findings to the same assets as the CBOM cites, and each asset’s catch-all count must be the one the CBOM
+            states. The Findings view says whether they agree, and where they don’t. The CBOM is shown as it is either way.
+          </p>
+        </div>
+      </Panel>
+
       <Panel title="Reference date" id="dates">
         <p class="report-body cv-prose">
           NIST's transition changes postures on fixed dates, so every posture is evaluated at today's date where the viewer runs: {fmtDate(refDate)}. These
@@ -210,8 +279,9 @@ export function Methodology({ prep, refDate }: { prep?: Prepared; refDate: strin
         <Panel title="Your file stays here">
           <div class="report-body cv-prose">
             <p>
-              The viewer is a single file. It makes no network requests: fonts and images are inside it, and a CBOM you open is read in the browser and
-              never sent anywhere. Links to source code, when a CBOM names its repository, open only when you follow them.
+              The viewer is a single file. It makes no network requests: fonts and images are inside it, and a CBOM or folder you open is read in the
+              browser and never sent anywhere. Served from a web server with <code>?cbom=</code>, it asks that server for the CBOM and the files of its
+              folder, and nothing else. Links to source code, when a CBOM names its repository, open only when you follow them.
             </p>
             {prep && (
               <p class="small cv-muted">

@@ -42,11 +42,32 @@ function inlineIcons(): Plugin {
   };
 }
 
+/**
+ * The minifier writes the escape \0 as the character itself (U+0000), and
+ * an HTML parser turns that character into U+FFFD inside an inline script.
+ * js-yaml marks the end of its input with \0 and reads until it meets it, so
+ * inlined it never stops. Every such character in the bundle goes back to an
+ * escape, \x00, which means the same in strings, templates and patterns.
+ */
+function escapeNul(): Plugin {
+  return {
+    name: 'tq:escape-nul',
+    generateBundle: {
+      order: 'pre',
+      handler(_, bundle) {
+        for (const out of Object.values(bundle)) {
+          if (out.type === 'chunk' && out.code.includes('\0')) out.code = out.code.replaceAll('\0', '\\x00');
+        }
+      },
+    },
+  };
+}
+
 export default defineConfig({
   base: './',
   resolve: { alias: { '@visuals': visuals } },
   oxc: { jsx: { runtime: 'automatic', importSource: 'preact' } },
-  plugins: [dropRemoteFontImport(), inlineIcons(), viteSingleFile({ removeViteModuleLoader: true })],
+  plugins: [dropRemoteFontImport(), inlineIcons(), escapeNul(), viteSingleFile({ removeViteModuleLoader: true })],
   build: {
     target: 'es2022',
     assetsInlineLimit: () => true,

@@ -8,7 +8,7 @@ import { fmtInt, plural } from '../../format';
 import { DensityIcon, SearchIcon } from '../parts/bits';
 import { Glyph, POSTURE_LABEL, PostureBadge } from '../parts/posture';
 import { BASIS_ORDER, BASIS_WORDS, categoryLabel } from '../../model/tq';
-import { activeCount, applyFilters, emptyFilters, HAS_WEAKNESS, NO_PROVIDER, NOT_STATED, type AssetFilters, type Facet, type Match } from './filters';
+import { activeCount, applyFilters, emptyFilters, HAS_WEAKNESS, NO_ITEM, NO_PROVIDER, NOT_STATED, type AssetFilters, type Facet, type Match } from './filters';
 import { AssetDrawer } from './AssetDrawer';
 
 export function Assets({
@@ -51,6 +51,9 @@ export function Assets({
   const unstated = (pick: (t: NonNullable<(typeof assetTq)[number]>) => unknown) => assetTq.some((t) => !t || !pick(t));
   const categories = tq ? tq.categories.filter((c) => assetTq.some((t) => t?.category === c)) : [];
   const builds = tq ? (tq.doc.builds.length ? tq.doc.builds : [...new Set(assetTq.flatMap((t) => t?.builds ?? []))]) : [];
+  const mig = prep.deliverables?.migration;
+  const itemsOf = prep.deliverables?.itemsOf;
+  const noItem = !!mig && prep.model.assets.some((a) => !itemsOf?.has(a.key));
   const bases = [...BASIS_ORDER.filter((b) => anyTq((t) => t.basis === b)), ...[...new Set(assetTq.map((t) => t?.basis).filter((b): b is string => !!b && !(BASIS_ORDER as readonly string[]).includes(b)))].sort()];
 
   const toggle = (facet: Facet, v: string) => {
@@ -84,6 +87,31 @@ export function Assets({
           glyph={(v) => <Glyph p={v as PostureKey} />}
           onToggle={(v) => toggle('posture', v)}
         />
+        {mig && (
+          <FacetList
+            title="Migration status"
+            values={[...mig.statuses.filter((s) => mig.items.some((i) => i.status === s.id && i.assets.length)).map((s) => s.id), ...(noItem ? [NO_ITEM] : [])]}
+            counts={counts.status}
+            selected={filters.status}
+            label={(v) => (v === NO_ITEM ? 'In no item' : capital(mig.statuses.find((s) => s.id === v)?.short ?? v))}
+            title_={(v) => mig.statuses.find((s) => s.id === v)?.label}
+            hint="The status of the migration item the asset is in. An asset in two items counts under both."
+            onToggle={(v) => toggle('status', v)}
+          />
+        )}
+        {mig && (
+          <FacetList
+            title="Migration item"
+            values={[...mig.items.filter((i) => i.assets.length).map((i) => i.id), ...(noItem ? [NO_ITEM] : [])]}
+            counts={counts.item}
+            selected={filters.item}
+            label={(v) => {
+              const i = mig.items.find((x) => x.id === v);
+              return i ? `${i.n}. ${i.title}` : 'In no item';
+            }}
+            onToggle={(v) => toggle('item', v)}
+          />
+        )}
         {categories.length > 0 && (
           <FacetList
             title="Category"
@@ -191,6 +219,7 @@ export function Assets({
               [
                 ['posture', 'Posture'],
                 ['type', 'Type'],
+                ...(mig ? ([['item', 'Item']] as const) : []),
                 ...(categories.length ? ([['category', 'Category']] as const) : []),
                 ['none', 'None'],
               ] as const
@@ -238,13 +267,20 @@ export function Assets({
                     <tr class="cv-group" data-p={g.p} key={'g' + g.id}>
                       <td colSpan={selected ? 5 : 6}>
                         {g.p && <Glyph p={g.p} />}
-                        <span class={g.mono ? 'tq-mono' : undefined}>{g.label}</span>
+                        {g.href ? (
+                          <a href={g.href} class={g.mono ? 'tq-mono' : undefined}>
+                            {g.label}
+                          </a>
+                        ) : (
+                          <span class={g.mono ? 'tq-mono' : undefined}>{g.label}</span>
+                        )}
                         <span class="tq-count">{fmtInt(g.rows.length)}</span>
+                        {g.sub && <span class="small cv-muted cv-group-sub">{g.sub}</span>}
                       </td>
                     </tr>
                   )}
                   {g.rows.map((r) => (
-                    <AssetRow key={r.node.key} prep={prep} node={r.node} match={r.match} selected={selected === r.node.key} onSelect={setSelected} onMove={move} places={!selected} />
+                    <AssetRow key={g.id + '|' + r.node.key} prep={prep} node={r.node} match={r.match} selected={selected === r.node.key} onSelect={setSelected} onMove={move} places={!selected} />
                   ))}
                 </Fragment>
               ))}
@@ -283,7 +319,9 @@ export function Assets({
                 ? ' · grouped by type, then posture'
                 : filters.groupBy === 'category'
                   ? ' · grouped by category, then posture'
-                  : ' · by posture, then type'}
+                  : filters.groupBy === 'item'
+                    ? ' · grouped by migration item, in the report’s order, then posture; an asset in two items is listed under both'
+                    : ' · by posture, then type'}
           </div>
         </div>
       </main>
@@ -376,6 +414,9 @@ function AssetRow({
 interface Group {
   id: string;
   label?: string;
+  /** A line after the label: the item's status. */
+  sub?: string;
+  href?: string;
   p?: PostureKey;
   mono?: boolean;
   rows: { node: Node; match: Match }[];
@@ -387,6 +428,20 @@ function group(prep: Prepared, rows: { node: Node; match: Match }[], by: AssetFi
   const sub = (n: Node) => prep.subtype.get(n.key) ?? '';
   const byType = (a: Node, b: Node) => kindRank(a) - kindRank(b) || sub(a).localeCompare(sub(b));
   const byName = (a: Node, b: Node) => a.name.localeCompare(b.name);
+  const mig = prep.deliverables?.migration;
+  if (by === 'item' && mig) {
+    const itemsOf = prep.deliverables!.itemsOf;
+    const sortRows = (l: typeof rows) => [...l].sort((a, b) => pRank(a.node) - pRank(b.node) || byType(a.node, b.node) || byName(a.node, b.node));
+    const out: Group[] = mig.items.map((i) => ({
+      id: 'i:' + i.id,
+      label: `${i.n}. ${i.title}`,
+      sub: mig.statuses.find((s) => s.id === i.status)?.short,
+      href: `#/migration/${encodeURIComponent(i.id)}`,
+      rows: sortRows(rows.filter((r) => itemsOf.get(r.node.key)?.includes(i))),
+    }));
+    out.push({ id: 'i:none', label: 'In no item', rows: sortRows(rows.filter((r) => !itemsOf.has(r.node.key))) });
+    return out.filter((g) => g.rows.length);
+  }
   if (by === 'category' && prep.tq) {
     const cat = (n: Node) => prep.tq!.nodes.get(n.key)?.category ?? NOT_STATED;
     const order = [...prep.tq.categories, NOT_STATED];
@@ -481,3 +536,6 @@ function FacetList({
   );
 }
 
+function capital(s: string) {
+  return s.charAt(0).toUpperCase() + s.slice(1);
+}

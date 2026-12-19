@@ -8,6 +8,7 @@ import { assetHref, CloseIcon, EvidenceRef, NotStated } from '../parts/bits';
 import { Glyph, PostureBadge } from '../parts/posture';
 import { categoryLabel } from '../../model/tq';
 import { basisWords, buildsLine, WeaknessList } from '../parts/tq';
+import { ItemLinks } from '../parts/migration';
 
 /** One line of evidence: its source type for the EvidenceRef label. */
 export function evidenceKind(location: string, line?: number): string {
@@ -58,6 +59,9 @@ export function AssetDrawer({ prep, node, onClose }: { prep: Prepared; node: Nod
   const ev = prep.evidence.get(node.key)!;
   const users = usedIn(prep, node);
   const t = prep.tq?.nodes.get(node.key);
+  const mig = prep.deliverables?.migration;
+  const items = prep.deliverables?.itemsOf.get(node.key) ?? [];
+  const whyInferred = mig?.inferred.get(node.ref ?? node.key);
   const places = new Map<string, number>();
   for (const o of node.occurrences) {
     const k = o.line !== undefined ? `${o.location}:${o.line}` : o.location;
@@ -89,6 +93,12 @@ export function AssetDrawer({ prep, node, onClose }: { prep: Prepared; node: Nod
         </div>
       )}
       <dl>
+        {mig && (
+          <>
+            <dt>{items.length > 1 ? 'Migration items' : 'Migration item'}</dt>
+            <dd>{items.length ? <ItemLinks m={mig} items={items} status /> : <NotStated what="in no item" />}</dd>
+          </>
+        )}
         {f.assetType === 'algorithm' && (
           <>
             <dt>Primitive</dt>
@@ -156,7 +166,10 @@ export function AssetDrawer({ prep, node, onClose }: { prep: Prepared; node: Nod
         {t?.basis && (
           <>
             <dt>How it is known</dt>
-            <dd>{basisWords(t.basis)}</dd>
+            <dd>
+              {basisWords(t.basis)}
+              {whyInferred && <div class="small cv-muted">Not measured: {whyInferred}</div>}
+            </dd>
           </>
         )}
         {t?.builds && (

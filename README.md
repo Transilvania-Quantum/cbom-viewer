@@ -4,17 +4,19 @@ A viewer for CycloneDX cryptography bills of materials (CBOMs), versions
 1.6 and 1.7.
 
 It must do a good job on any CBOM, whoever made it, and an excellent one
-on the CBOMs that cbom-tools makes, from the CBOM file alone.
+on the CBOMs that cbom-tools makes, from the CBOM file alone; with the
+files cbom-tools writes beside the CBOM, it shows those too.
 
-Status: stages 1 and 2 of 3 built. It reads any CycloneDX 1.6 or 1.7
-CBOM and shows it in standard terms, and gives their meaning to the
-properties cbom-tools adds (`tq:cbom:` or `internal:cbom:`) when they are
-there. Other namespaces are shown raw.
+Status: all three stages built. It reads any CycloneDX 1.6 or 1.7 CBOM
+and shows it in standard terms, gives their meaning to the properties
+cbom-tools adds (`tq:cbom:` or `internal:cbom:`) when they are there, and
+reads the deliverables beside the CBOM when a folder is opened. Other
+namespaces are shown raw.
 
 1. Any CBOM (CycloneDX 1.7 and later; 1.6 read too). **Built.**
 2. The `tq:` properties cbom-tools adds, with their meaning. **Built.**
-3. Our other deliverables beside the CBOM: inventory.yaml,
-   migration.yaml, findings and the rest.
+3. Our other deliverables beside the CBOM: migration.yaml, inventory.yaml
+   with the findings, scope.yaml, and the documents. **Built.**
 
 ## Using it
 
@@ -23,14 +25,26 @@ logo are inside it, and a CBOM is read in the browser and sent nowhere.
 
 ```sh
 npm install
-npm run build             # dist/index.html: open it, then Open CBOM or drop a file
+npm run build             # dist/index.html: open it, then Open CBOM (a file or a folder), or drop one
 npm run embed -- cboms/v32.1/cbom.cdx.json
                           # dist/cbom.cdx.html: the viewer with that CBOM inside
+npm run embed -- cboms/v32.1
+                          # dist/v32.1.html: the viewer with the whole folder inside
 ```
 
+Download saves what was opened: a CBOM opened alone as its own file, a
+folder as a zip of the whole folder, each file exactly as it was. One file
+of a folder, the CBOM included, or a folder inside it, is downloaded from
+its page in Documents.
+
 A page with an embedded CBOM opens straight on it, so a project can ship
-one file next to its CBOM. When the viewer is served over http(s),
-`index.html?cbom=path/to/cbom.json` opens a CBOM from the same server.
+one file next to its CBOM. Embedding a folder puts in every file of it,
+gzipped (v32.1: 42 files, 16.5 MiB, make a 2.3 MB page); `--cbom <path>`
+names the CBOM when the folder has more than one at its top, and
+`--exclude builds/` leaves a part out. Files whose names start with a dot
+are never embedded. When the viewer is served over http(s),
+`index.html?cbom=path/to/cbom.json` opens a CBOM from the same server,
+with the known files beside it.
 
 ```sh
 npm run dev               # development server
@@ -52,12 +66,28 @@ npm run typecheck
   properties, posture and why, what the CBOM states about it, connections
   in both directions, occurrences by origin, file and line, and who said
   so.
+- **Migration** (with migration.yaml): what to change, who can change it
+  and what to move to, one item per use of cryptography, in the order of
+  report.md, each with its status and assets. Items are also on the
+  Overview, the asset page and each category, and a filter and grouping
+  of Assets.
 - **Categories** (with our properties): the checklist of places to look,
-  one section per category, with its answer and its assets.
+  one section per category, with its question, its answer, its assets and
+  its migration items.
 - **Components:** the system and libraries, what each provides, and their
   dependencies.
-- **Methodology:** the posture rules, the reference date and its
-  sources, the conventions.
+- **Findings** (with findings/*.json): every finding of each surface and
+  what became of it (evidence, a counted catch-all hit, set aside by the
+  inventory), the inventory's decisions with their matchers, what each
+  run says about itself, and a check that the viewer's reading agrees
+  with the CBOM.
+- **Documents** (with a folder): every file of the folder; summary.md,
+  report.md, provenance.md and README.md drawn as documents, with links
+  between them and to the assets they name; the YAML and evidence as
+  written; a build's CBOM opened in the viewer.
+- **Methodology:** the posture rules, what the viewer reads from each
+  file beside the CBOM, the reference date and its sources, the
+  conventions.
 
 ## Documents
 
@@ -77,14 +107,20 @@ npm run typecheck
 
 ## Code
 
-TypeScript and Preact, built by Vite into a single file.
+TypeScript and Preact, built by Vite into a single file. Two other
+dependencies, both bundled: js-yaml and marked.
 
 - `src/model/`: reading the file (`load.ts`), the model of nodes and links
-  (`build.ts`), evidence, citations, connections; our properties (`tq.ts`)
+  (`build.ts`), evidence, citations, connections; our properties (`tq.ts`);
+  the files of a folder (`files.ts`), the YAML deliverables
+  (`deliverables.ts`), findings and the inventory's matchers
+  (`findings.ts`), and reading a folder (`folder.ts`)
 - `src/posture/`: quantum posture
-- `src/ui/`: the shell and the views; `src/styles/app.css` for layout,
-  with tokens only
-- `scripts/embed.mjs`: puts a CBOM inside a built viewer
+- `src/ui/`: the shell and the views; `src/ui/files.ts` takes the files
+  given (picked, dropped, embedded or served); `src/styles/app.css` for
+  layout, with tokens only
+- `scripts/embed.mjs`: puts a CBOM, or a folder with it, inside a built
+  viewer
 - `scripts/favicon.py`: makes the favicons in `src/assets/` from the
   visual system's mark (needs Pillow)
 - `test/fixtures/cyclonedx/`: test files from the CycloneDX project

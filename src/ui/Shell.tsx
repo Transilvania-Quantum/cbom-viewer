@@ -1,23 +1,27 @@
 import markWhite from '@visuals/assets/Logos/tq-mark-white.png';
 import type { ComponentChildren } from 'preact';
+import { useEffect, useRef, useState } from 'preact/hooks';
 import { DATES, dateStatus } from './dates';
 import { fmtDate, fmtInt } from '../format';
 import { ThemeIcon } from './parts/bits';
 
 export type Theme = 'light' | 'dark';
-export type TabId = 'overview' | 'assets' | 'categories' | 'components' | 'methodology';
+export type TabId = 'overview' | 'migration' | 'assets' | 'categories' | 'components' | 'findings' | 'documents' | 'methodology';
 
 export function AppBar({
   crumb,
   onOpen,
-  onDownload,
+  onOpenFolder,
+  download,
   theme,
   onTheme,
 }: {
   crumb?: { file: string; scope: string; date?: string };
   onOpen: () => void;
-  /** Present when a CBOM is open: saves it as it was read. */
-  onDownload?: () => void;
+  /** Opens a folder: the CBOM with the deliverables beside it. */
+  onOpenFolder: () => void;
+  /** Present when a CBOM is open: saves what was opened, the file or its folder. */
+  download?: { label: string; title: string; busy: boolean; run: () => void };
   theme: Theme;
   onTheme: () => void;
 }) {
@@ -35,12 +39,10 @@ export function AppBar({
         </span>
       )}
       <span class="tq-spacer" />
-      <button type="button" class="tq-btn" onClick={onOpen}>
-        Open CBOM
-      </button>
-      {onDownload && (
-        <button type="button" class="tq-btn" onClick={onDownload}>
-          Download CBOM
+      <OpenMenu onFile={onOpen} onFolder={onOpenFolder} />
+      {download && (
+        <button type="button" class="tq-btn" title={download.title} disabled={download.busy} onClick={download.run}>
+          {download.label}
         </button>
       )}
       <button
@@ -55,25 +57,73 @@ export function AppBar({
   );
 }
 
-/** The views. Categories is there only when the CBOM states categories (tq:cbom:category). */
+/** Open CBOM: a file, or a folder with the deliverables beside the CBOM. */
+function OpenMenu({ onFile, onFolder }: { onFile: () => void; onFolder: () => void }) {
+  const [open, setOpen] = useState(false);
+  const box = useRef<HTMLSpanElement>(null);
+  useEffect(() => {
+    if (!open) return;
+    const away = (e: Event) => {
+      if (!box.current?.contains(e.target as globalThis.Node)) setOpen(false);
+    };
+    const key = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setOpen(false);
+    };
+    document.addEventListener('pointerdown', away);
+    document.addEventListener('keydown', key);
+    return () => {
+      document.removeEventListener('pointerdown', away);
+      document.removeEventListener('keydown', key);
+    };
+  }, [open]);
+  const pick = (f: () => void) => () => {
+    setOpen(false);
+    f();
+  };
+  return (
+    <span class="cv-menu-box" ref={box}>
+      <button type="button" class="tq-btn" aria-haspopup="menu" aria-expanded={open} onClick={() => setOpen(!open)}>
+        Open CBOM
+      </button>
+      {open && (
+        <div class="cv-menu" role="menu">
+          <button type="button" role="menuitem" onClick={pick(onFile)}>
+            <b>A CBOM file</b>
+            <span class="small cv-muted">CycloneDX JSON, alone</span>
+          </button>
+          <button type="button" role="menuitem" onClick={pick(onFolder)}>
+            <b>A folder</b>
+            <span class="small cv-muted">The CBOM with its deliverables: migration items, findings, documents</span>
+          </button>
+        </div>
+      )}
+    </span>
+  );
+}
+
+/** The views. Those that show a file of the folder, or our categories, are there only when it is. */
 export function Tabs({
   active,
   counts,
   enabled,
-  categories,
+  has,
 }: {
   active?: TabId;
   counts?: Partial<Record<TabId, number>>;
   enabled: boolean;
-  categories?: boolean;
+  has: Partial<Record<'categories' | 'migration' | 'findings' | 'documents', boolean>>;
 }) {
-  const tabs: [TabId, string][] = [
-    ['overview', 'Overview'],
-    ['assets', 'Assets'],
-    ...(categories ? ([['categories', 'Categories']] as [TabId, string][]) : []),
-    ['components', 'Components'],
-    ['methodology', 'Methodology'],
+  const all: [TabId, string, boolean][] = [
+    ['overview', 'Overview', true],
+    ['migration', 'Migration', !!has.migration],
+    ['assets', 'Assets', true],
+    ['categories', 'Categories', !!has.categories],
+    ['components', 'Components', true],
+    ['findings', 'Findings', !!has.findings],
+    ['documents', 'Documents', !!has.documents],
+    ['methodology', 'Methodology', true],
   ];
+  const tabs = all.filter(([, , on]) => on);
   return (
     <div class="tq-tabs" role="tablist" aria-label="Views">
       {tabs.map(([id, label]) => (

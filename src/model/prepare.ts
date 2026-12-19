@@ -5,6 +5,7 @@ import { parseCbomText } from './load';
 import { qualifiers } from './qualify';
 import { categoryLabel, readTq, type Tq } from './tq';
 import type { Model, Node, PostureKey } from './types';
+import type { Deliverables } from './folder';
 import { computePostures, localDay, type PostureResult } from '../posture/posture';
 
 /** Everything the UI shows, computed once per opened file. */
@@ -25,6 +26,8 @@ export interface Prepared {
   haystack: Map<string, string>;
   /** Our own properties (tq:cbom:…), when the document has them. */
   tq?: Tq;
+  /** Stage 3: the files beside the CBOM in its folder, when it was opened as one. */
+  deliverables?: Deliverables;
 }
 
 export type OpenResult = { ok: true; prepared: Prepared } | { ok: false; title: string; message: string };

@@ -1,8 +1,9 @@
 # Design notes
 
 Ideas and decisions for the viewer. Started on 2026-12-17; stage 1 (any
-CBOM) and stage 2 (our `tq:` properties) built on 2026-12-18, see
-sections 3.5 and 3.6. Numbers quoted as examples come from the
+CBOM) and stage 2 (our `tq:` properties) built on 2026-12-18, stage 3
+(the deliverables beside the CBOM) on 2026-12-19, see sections 3.5 to
+3.7. Numbers quoted as examples come from the
 Bitcoin Core v32.1 CBOM made with cbom-tools (see the last section).
 [cbom-walkthrough.md](cbom-walkthrough.md) explains the CBOM itself,
 section by section; these notes build on it.
@@ -16,8 +17,9 @@ section by section; these notes build on it.
 - Do an excellent job on the CBOMs cbom-tools makes, from the CBOM file
   alone. Where the file lacks something the viewer needs, the fix goes
   into the CBOM (section 7), not into a side channel.
-- Later, and not designed yet: our other deliverables (inventory.yaml,
-  levels.yaml, migration.yaml, checklist.yaml, scope.yaml).
+- Show the deliverables cbom-tools writes beside the CBOM when they are
+  there: the migration items, the findings and what became of them, the
+  documents (section 3.7). A CBOM opened alone loses nothing.
 
 ## 2. What CBOMkit's viewer does, and what to do better
 
@@ -86,8 +88,8 @@ main structure.
 
 cbom-tools gives every asset a category (`tq:cbom:category` in ours), and
 migration.yaml groups assets into migration items. Both are ours, not
-CycloneDX's. The viewer uses categories since Stage 2 (section 3.6);
-migration items come with Stage 3.
+CycloneDX's. The viewer uses categories since Stage 2 (section 3.6) and
+migration items since Stage 3 (section 3.7), from migration.yaml.
 They are different things:
 
 | | Category | Migration item |
@@ -140,7 +142,7 @@ viewer does with it.
   one section per category, in the checklist's order, with its answer
   (the bom-refs it names linked), what isn't covered yet, a posture bar
   and its assets. Also a filter, a grouping of the asset list, and a
-  table on the Overview. Migration items wait for Stage 3: they are not
+  table on the Overview. Migration items came with Stage 3: they are not
   in the CBOM.
 - **Shown beside the posture, not in its place.** The CBOM's levels,
   note, sources and "unrated" reason appear under the viewer's posture as
@@ -157,6 +159,75 @@ viewer does with it.
   cryptography, the source commit, a per-build CBOM's build) is on the
   Overview. Code links point at `source-commit` rather than the purl's
   tag.
+
+### 3.7 Stage 3: decided while building it
+
+- **A folder, not only a file.** Open offers a CBOM file or a folder;
+  a folder can also be dropped. `npm run embed -- <folder>` puts the
+  whole folder in one HTML file, each file gzipped (v32.1: 42 files,
+  16.5 MiB, become a 2.3 MB page). Served with `?cbom=`, the viewer asks
+  the same server for the known files beside the CBOM, never above its
+  folder. In a folder the CBOM is `cbom.cdx.json` (then `bom.cdx.json`,
+  `bom.json`, a lone top-level CycloneDX file). A CBOM opened alone looks
+  as in Stage 2: nothing below appears.
+- **Download saves what was opened:** the CBOM when it was opened alone,
+  the whole folder when a folder was. A browser can't save a folder, so it
+  is a zip with the folder inside, written by the viewer (`model/zip.ts`,
+  no dependency), each file's bytes exactly as they were. A folder's page
+  in Documents downloads that folder. Served with `?cbom=`, the viewer
+  can't list the folder, so the button says Download files: the ones it
+  found.
+- **Three views, named after what they show.** Migration
+  (migration.yaml), Findings (findings/*.json read with inventory.yaml)
+  and Documents (every file of the folder). Tabs: Overview, Migration,
+  Assets, Categories, Components, Findings, Documents, Methodology: the
+  decisions next to the overview, the evidence after what it is
+  evidence for.
+- **Migration items in the report's order** (by group, then by status,
+  as report.py), numbered as in report.md so the two read side by side.
+  Each item: its status, what is known, who can fix it, what to move to,
+  and its assets with the viewer's posture beside TQ's decision.
+  Statuses are neutral tags, never posture colours: a status is TQ's
+  judgement of what to do, not NIST's of the algorithm. The statuses the
+  summary lists as the work (`act` in migration.yaml) carry the 3px
+  status rule. migration.yaml's terms are marked where an item first uses
+  them (dotted underline, meaning in the tooltip). Items also appear on
+  the Overview (by status, and the work in order), on the asset page and
+  in the drawer, under each category, and in Assets as a filter and a
+  grouping (an asset in two items is listed under both).
+- **Findings: what became of each one.** The inventory's matchers are
+  written again in the viewer, as cbom-tools' README defines them; the
+  viewer shares no code with cbom-tools. Each finding gets one fate:
+  evidence (an occurrence of the CBOM), catch-all (counted toward a
+  component, not listed), not cryptography, present but unused, not in
+  this CBOM (claimed for an asset of another build, in a build's CBOM),
+  or not accounted for. v32.1: 10,873 findings; 8,581 evidence, 1,612
+  catch-all, 496 not cryptography, 184 present but unused, none
+  unaccounted for. The asset page shows its matchers with their hits,
+  and its catch-all hits.
+- **A self-check, not a second opinion.** The viewer checks its reading
+  against the CBOM: every occurrence names a finding, the matchers bind
+  the same findings to the same assets, each asset's catch-all count is
+  the one stated. It passes on v32.1 and its build CBOMs. If it fails,
+  the CBOM is still shown as it is; the Findings view lists the
+  differences.
+- **A build's CBOM** (builds/*.cdx.json) opens from Documents with the
+  same folder; its findings are those with no `host` or that host, as
+  build.py chooses them. Items naming assets the build lacks say so; it
+  is not an error.
+- **Documents, shown safely.** Markdown is drawn by the viewer from
+  marked's tokens, never inserted as HTML: HTML in a document shows as
+  text, images are not loaded. Links inside the folder open in
+  Documents; a code span that is a bom-ref links to the asset. YAML and
+  scripts are shown as written, comments muted. Download gives the exact
+  bytes. CBOMs and findings files are not shown as text (too large), but
+  have their views.
+- **Not read: levels.yaml and checklist.yaml.** They are shown as
+  written; the CBOM carries what they say (`levels:*`, `checklist:*`),
+  and the viewer reads it there, so the CBOM alone gives the same
+  answer.
+- **Two small dependencies,** both bundled: js-yaml (the YAML 1.2 core
+  schema, so dates stay text) and marked (its tokens only).
 
 ## 4. The asset list (home screen)
 
@@ -301,7 +372,13 @@ Changes to cbom-tools, so the viewer can be excellent from the file alone:
   source only through our text (`source=src/script/interpreter.cpp:211`).
   There may be no standard field for this; if so, it stays ours, and the
   viewer reads it from our CBOMs only.
-- **Migration items in the CBOM,** when we get to them (section 3.4).
+- **Migration items in the CBOM.** The viewer reads them from
+  migration.yaml when the folder is open (section 3.7); a CBOM sent
+  alone has none.
+- **A library's catch-all hits.** build.py counts an asset's catch-all
+  findings in `catch-all-hits` but drops a library's without a count
+  (71 for libsecp256k1 in v32.1). Count them too, or say they are
+  dropped.
 - **One description of our properties.** Today the `tq:cbom` properties
   are described in the project's METHOD.md (section 5); the namespace is
   set per project (cbom-tools' default is `internal:cbom`). The viewer

@@ -46,6 +46,12 @@ are never embedded. When the viewer is served over http(s),
 `index.html?cbom=path/to/cbom.json` opens a CBOM from the same server,
 with the known files beside it.
 
+The same file works on phones and tablets: the views fit the screen, and
+filters and details open as sheets that Back closes. A phone can open a
+CBOM file or, in a recent browser (Safari 18.4, Chrome for Android 132),
+a folder. The easiest way to get the viewer onto a phone is to serve it
+from a web address; a CBOM opened there still stays on the phone.
+
 ```sh
 npm run dev               # development server
 npm test                  # unit tests, and every CBOM in cboms/ and test/fixtures/
@@ -117,7 +123,8 @@ dependencies, both bundled: js-yaml and marked.
   (`findings.ts`), and reading a folder (`folder.ts`)
 - `src/posture/`: quantum posture
 - `src/ui/`: the shell and the views; `src/ui/files.ts` takes the files
-  given (picked, dropped, embedded or served); `src/styles/app.css` for
+  given (picked, dropped, embedded or served); `src/ui/phone.tsx` has what
+  CSS cannot do for narrow and touch screens; `src/styles/app.css` for
   layout, with tokens only
 - `scripts/embed.mjs`: puts a CBOM, or a folder with it, inside a built
   viewer

@@ -4,6 +4,7 @@ import { buildModel } from '../model/build';
 import { prepare, type Prepared } from '../model/prepare';
 import { chooseCbom, decodeText, type FileSet } from '../model/files';
 import { readDeliverables, withDeliverables } from '../model/folder';
+import { TapNotes } from './phone';
 import { folderDownload, saveBlob, saveFolder, setFromDrop, setFromFiles, setFromPage, setFromServer } from './files';
 import type { PostureKey } from '../model/types';
 import { localDay } from '../posture/posture';
@@ -118,6 +119,8 @@ export function App() {
 
   useEffect(() => {
     document.documentElement.dataset.theme = theme;
+    // A phone's browser draws its own bar in this colour: the shell's.
+    document.querySelector('meta[name="theme-color"]')?.setAttribute('content', getComputedStyle(document.documentElement).getPropertyValue('--shell').trim());
     try {
       localStorage.setItem(THEME_KEY, theme);
     } catch {
@@ -346,7 +349,7 @@ export function App() {
           <div class="tq-progress">
             <span style={{ width: `${Math.round((100 * loading.done) / loading.total)}%` }} />
           </div>
-          <div class="small cv-muted cv-gap-top">The files are read in this browser and stay on this computer.</div>
+          <div class="small cv-muted cv-gap-top">The files are read in this browser and stay on this device.</div>
         </div>
       </Workspace>
     );
@@ -362,8 +365,8 @@ export function App() {
         <div class="tq-empty cv-center">
           <h3>No CBOM open yet</h3>
           <p>
-            Open a CycloneDX 1.6 or 1.7 cryptography bill of materials in JSON, or the folder it came in, with the deliverables beside it, or drop either
-            on this window. Files are read in this browser and never leave this computer.
+            Open a CycloneDX 1.6 or 1.7 cryptography bill of materials in JSON, or the folder it came in, with the deliverables beside it
+            <span class="cv-hover-only">, or drop either on this window</span>. Files are read in this browser and never leave this device.
           </p>
           <button type="button" class="tq-btn tq-btn--primary" onClick={pickFile}>
             Open CBOM
@@ -557,6 +560,7 @@ export function App() {
           if (files.length) void openSet(setFromFiles(files));
         }}
       />
+      <TapNotes />
       {dragging && (
         <div class="cv-drop" aria-hidden="true">
           <div class="cv-drop-box">

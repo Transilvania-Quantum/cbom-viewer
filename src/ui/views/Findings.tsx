@@ -41,7 +41,7 @@ export function Findings({ prep }: { prep: Prepared }) {
       <SelfCheckPanel prep={prep} />
 
       <Panel title="By surface" bodyClass="cv-flush">
-        <table class="tq-table cv-fate-table">
+        <table class="tq-table cv-fate-table cv-st cv-st--pairs">
           <thead>
             <tr>
               <th>Surface</th>
@@ -62,9 +62,9 @@ export function Findings({ prep }: { prep: Prepared }) {
                     <a href={`#/findings/surface-${file.surface}`}>{file.surface}</a>
                     <span class="small cv-muted"> · {file.tools.map((t) => t.name + (t.version ? ' ' + t.version : '')).join(', ')}</span>
                   </td>
-                  <td class="num tq-mono">{fmtInt(file.count)}</td>
+                  <td class="num tq-mono" data-l="Findings">{fmtInt(file.count)}</td>
                   {fates.map((f) => (
-                    <td key={f} class="num tq-mono">
+                    <td key={f} class="num tq-mono" data-l={FATE_WORDS[f].label}>
                       {count(f, l) ? fmtInt(count(f, l)) : <span class="cv-absent">·</span>}
                     </td>
                   ))}
@@ -76,9 +76,9 @@ export function Findings({ prep }: { prep: Prepared }) {
             <tfoot>
               <tr>
                 <td>All</td>
-                <td class="num tq-mono">{fmtInt(x.all.length)}</td>
+                <td class="num tq-mono" data-l="Findings">{fmtInt(x.all.length)}</td>
                 {fates.map((f) => (
-                  <td key={f} class="num tq-mono">
+                  <td key={f} class="num tq-mono" data-l={FATE_WORDS[f].label}>
                     {fmtInt(count(f))}
                   </td>
                 ))}
@@ -251,7 +251,7 @@ function AllFindings({ prep }: { prep: Prepared }) {
           </label>
         )}
       </div>
-      <table class="tq-table cv-rule-table">
+      <table class="tq-table cv-rule-table cv-st cv-st--pairs">
         <thead>
           <tr>
             <th>Rule</th>
@@ -283,11 +283,11 @@ function AllFindings({ prep }: { prep: Prepared }) {
                     {kinds.has('catch-all') && <span class="cv-tag">catch-all</span>}
                     <span class="small cv-muted"> · {x.all[list[0]].surface}</span>
                   </td>
-                  <td class="num tq-mono">{fmtInt(list.length)}</td>
+                  <td class="num tq-mono" data-l="Findings">{fmtInt(list.length)}</td>
                   {FATES.filter((f) => x.fate.includes(f)).map((f) => {
                     const n = list.filter((i) => x.fate[i] === f).length;
                     return (
-                      <td key={f} class="num tq-mono">
+                      <td key={f} class="num tq-mono" data-l={FATE_WORDS[f].label}>
                         {n ? fmtInt(n) : <span class="cv-absent">·</span>}
                       </td>
                     );

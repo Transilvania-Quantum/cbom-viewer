@@ -8,6 +8,7 @@ import { AssetToken, assetHref, NotStated, Panel, tokenParams } from '../parts/b
 import { PostureBadge } from '../parts/posture';
 import { LinkedText } from '../parts/tq';
 import { capital, glossaryOf, ItemLinks, itemHref, StatusTag, statusOf, withTerms } from '../parts/migration';
+import { useNarrow } from '../phone';
 
 /**
  * Stage 3: migration.yaml's items, as cbom-tools' report orders them: by
@@ -33,7 +34,7 @@ export function Migration({ prep, onList }: { prep: Prepared; onList: (item: str
       </header>
 
       <Panel title="Status" right={<span class="small cv-muted">{plural(m.items.length, 'item')}</span>} bodyClass="cv-flush">
-        <table class="tq-table cv-status-table">
+        <table class="tq-table cv-status-table cv-st cv-st--head2">
           <colgroup>
             <col class="cv-c-status" />
             <col class="cv-c-num" />
@@ -57,7 +58,7 @@ export function Migration({ prep, onList }: { prep: Prepared; onList: (item: str
                 <td>
                   {items.map((i, k) => (
                     <Fragment key={i.id}>
-                      {k > 0 && ' · '}
+                      {k > 0 && <span class="cv-sep"> · </span>}
                       <a href={itemHref(i.id)}>
                         {i.n}. {i.title}
                       </a>
@@ -160,6 +161,30 @@ function ItemCard({ prep, m, item, onList }: { prep: Prepared; m: MigrationData;
   const missing = item.assets.filter((id) => !prep.model.byRef.get(id));
   const params = tokenParams(nodes);
   const s = statusOf(m, item.status);
+  const phone = useNarrow();
+  const table = (
+    <table class="tq-table tq-table--compact cv-item-assets cv-st">
+      <thead>
+        <tr>
+          <th>Asset</th>
+          <th>Posture</th>
+          <th class="num" title="Bits of security against classical computers (classicalSecurityLevel)">
+            Classical bits
+          </th>
+          <th class="num" title="NIST's security category against quantum computers, 0 to 5 (nistQuantumSecurityLevel)">
+            Quantum category
+          </th>
+          <th>How it is known</th>
+          <th>Builds</th>
+        </tr>
+      </thead>
+      <tbody>
+        {nodes.map((n) => (
+          <AssetLine key={n.key} prep={prep} n={n} item={item} param={params.get(n.key)} />
+        ))}
+      </tbody>
+    </table>
+  );
   return (
     <Panel
       id={`item-${item.id}`}
@@ -194,29 +219,15 @@ function ItemCard({ prep, m, item, onList }: { prep: Prepared; m: MigrationData;
         <dt>Move to</dt>
         <dd class="cv-prose">{item.target ? <LinkedText prep={prep} text={item.target} glossary={g} used={used} /> : <NotStated />}</dd>
       </dl>
-      {nodes.length > 0 && (
-        <table class="tq-table tq-table--compact cv-item-assets">
-          <thead>
-            <tr>
-              <th>Asset</th>
-              <th>Posture</th>
-              <th class="num" title="Bits of security against classical computers (classicalSecurityLevel)">
-                Classical bits
-              </th>
-              <th class="num" title="NIST's security category against quantum computers, 0 to 5 (nistQuantumSecurityLevel)">
-                Quantum category
-              </th>
-              <th>How it is known</th>
-              <th>Builds</th>
-            </tr>
-          </thead>
-          <tbody>
-            {nodes.map((n) => (
-              <AssetLine key={n.key} prep={prep} n={n} item={item} param={params.get(n.key)} />
-            ))}
-          </tbody>
-        </table>
-      )}
+      {nodes.length > 0 &&
+        (phone ? (
+          <details class="cv-details cv-note">
+            <summary>Its {plural(nodes.length, 'asset')}, with posture and levels</summary>
+            {table}
+          </details>
+        ) : (
+          table
+        ))}
       {missing.length > 0 && (
         <p class="small cv-muted">
           {d.unknownInItems.length && prep.tq?.doc.build ? 'Not in this build: ' : 'Not in this CBOM: '}
@@ -255,9 +266,13 @@ function AssetLine({ prep, n, item, param }: { prep: Prepared; n: Node; item: It
       <td>
         <PostureBadge p={postureOf(prep, n.key)} plain />
       </td>
-      <td class="num tq-mono">{alg?.classicalLevel ?? ''}</td>
-      <td class="num tq-mono">{alg?.quantumLevel ?? ''}</td>
-      <td>
+      <td class="num tq-mono" data-l="Classical bits">
+        {alg?.classicalLevel ?? ''}
+      </td>
+      <td class="num tq-mono" data-l="Quantum category">
+        {alg?.quantumLevel ?? ''}
+      </td>
+      <td data-l="How it is known">
         {t?.basis ?? <NotStated />}
         {ev?.occurrences ? <span class="cv-muted">, {plural(ev.occurrences, 'occurrence')}</span> : null}
         {why && (
@@ -267,7 +282,7 @@ function AssetLine({ prep, n, item, param }: { prep: Prepared; n: Node; item: It
           </details>
         )}
       </td>
-      <td class={builds && builds !== 'all' && builds !== 'none' ? 'tq-mono cv-builds-cell' : undefined}>{builds ?? <NotStated />}</td>
+      <td class={builds && builds !== 'all' && builds !== 'none' ? 'tq-mono cv-builds-cell' : undefined} data-l="Builds">{builds ?? <NotStated />}</td>
     </tr>
   );
 }

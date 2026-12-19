@@ -132,7 +132,7 @@ export function FindingTable({ prep, list, fate = true, page = 50 }: { prep: Pre
   const builds = new Set(list.map((i) => hostOf(all[i])).filter(Boolean)).size > 0;
   return (
     <>
-      <table class="tq-table tq-table--compact cv-ftable">
+      <table class="tq-table tq-table--compact cv-ftable cv-st">
         <thead>
           <tr>
             <th>Where</th>
@@ -152,9 +152,9 @@ export function FindingTable({ prep, list, fate = true, page = 50 }: { prep: Pre
                   {f.kind === 'catch-all' && <span class="cv-tag">catch-all</span>}
                   <div class="tq-mono cv-f-params">{paramsText(f)}</div>
                 </td>
-                {builds && <td class="tq-mono cv-f-host">{hostOf(f) ?? <span class="cv-absent">every build</span>}</td>}
+                {builds && <td class="tq-mono cv-f-host" data-l="Build">{hostOf(f) ?? <span class="cv-absent">every build</span>}</td>}
                 {fate && (
-                  <td>
+                  <td data-l="What became of it">
                     <FateCell prep={prep} i={i} />
                   </td>
                 )}

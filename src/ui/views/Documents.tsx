@@ -6,7 +6,7 @@ import { decodeText, looksLikeText, resolvePath, type FileRole } from '../../mod
 import type { FolderFile } from '../../model/folder';
 import { fmtBytes, plural } from '../../format';
 import { folderDownload, saveBlob, saveFolder } from '../files';
-import { assetHref } from '../parts/bits';
+import { assetHref, Chevron } from '../parts/bits';
 import { Glyph } from '../parts/posture';
 import { Markdown, slug, type MdLinks } from '../parts/markdown';
 
@@ -51,10 +51,18 @@ export function Documents({ prep, path: route, onOpenCbom }: { prep: Prepared; p
       const rb = DOC_ORDER.indexOf(b.path.toLowerCase());
       return (ra < 0 ? 99 : ra) - (rb < 0 ? 99 : rb) || a.path.localeCompare(b.path);
     });
+  // On a phone the list is folded above the document, and folds again once a file is chosen.
+  const [listOpen, setListOpen] = useState(false);
+  useEffect(() => setListOpen(false), [path]);
+  const folder = d.folder ? `Folder ${d.folder}` : 'Files opened';
   return (
     <div class="cv-docs">
-      <nav class="cv-doclist" aria-label="Files of the folder">
-        <div class="tq-label">{d.folder ? `Folder ${d.folder}` : 'Files opened'}</div>
+      <button type="button" class="tq-btn cv-doclist-btn" aria-expanded={listOpen} onClick={() => setListOpen(!listOpen)}>
+        <Chevron open={listOpen} /> {folder}
+        <span class="tq-kbd">{plural(files.length, 'file')}</span>
+      </button>
+      <nav class={listOpen ? 'cv-doclist cv-doclist--open' : 'cv-doclist'} aria-label="Files of the folder">
+        <div class="tq-label">{folder}</div>
         {GROUPS.map((g) => {
           const l = sorted(files.filter((f) => g.role.includes(f.role)));
           if (!l.length) return null;

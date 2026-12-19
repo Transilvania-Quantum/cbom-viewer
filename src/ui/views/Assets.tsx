@@ -5,7 +5,8 @@ import { KIND_ORDER, postureOf } from '../../model/prepare';
 import type { Node, PostureKey } from '../../model/types';
 import { POSTURE_ORDER } from '../../model/types';
 import { fmtInt, plural } from '../../format';
-import { DensityIcon, SearchIcon } from '../parts/bits';
+import { CloseIcon, DensityIcon, SearchIcon } from '../parts/bits';
+import { useNarrow, useSheet } from '../phone';
 import { Glyph, POSTURE_LABEL, PostureBadge } from '../parts/posture';
 import { BASIS_ORDER, BASIS_WORDS, categoryLabel } from '../../model/tq';
 import { activeCount, applyFilters, emptyFilters, HAS_WEAKNESS, NO_ITEM, NO_PROVIDER, NOT_STATED, type AssetFilters, type Facet, type Match } from './filters';
@@ -27,6 +28,11 @@ export function Assets({
   const { rows, counts } = useMemo(() => applyFilters(prep, filters), [prep, filters]);
   const search = useRef<HTMLInputElement>(null);
   const [showExcluded, setShowExcluded] = useState(false);
+  // On a phone the filters are a sheet over the list, opened from the toolbar.
+  const phone = useNarrow();
+  const [showFilters, setShowFilters] = useState(false);
+  const sheet = useRef<HTMLDivElement>(null);
+  const closeFilters = useSheet(showFilters, () => setShowFilters(false), sheet);
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -75,9 +81,34 @@ export function Assets({
     }
   };
 
+  const chosen = activeCount(filters) - (filters.q.trim() ? 1 : 0);
+  const clear = () => setFilters({ ...emptyFilters(), q: phone ? filters.q : '', groupBy: filters.groupBy, compact: filters.compact });
+  const groupings: [AssetFilters['groupBy'], string][] = [
+    ['posture', 'Posture'],
+    ['type', 'Type'],
+    ...(mig ? ([['item', 'Item']] as [AssetFilters['groupBy'], string][]) : []),
+    ...(categories.length ? ([['category', 'Category']] as [AssetFilters['groupBy'], string][]) : []),
+    ['none', 'None'],
+  ];
+
   return (
     <div class={selected ? 'cv-work cv-work--drawer' : 'cv-work'}>
-      <aside class="cv-filters" aria-label="Filters">
+      <div
+        class={showFilters ? 'cv-filters cv-filters--open' : 'cv-filters'}
+        aria-label="Filters"
+        ref={sheet}
+        tabIndex={-1}
+        role={phone && showFilters ? 'dialog' : 'complementary'}
+        aria-modal={phone && showFilters ? 'true' : undefined}
+      >
+        {phone && (
+          <div class="cv-sheet-h">
+            <h2>Filters</h2>
+            <button type="button" class="tq-btn tq-btn--ghost cv-icon-btn" onClick={closeFilters} aria-label="Close the filters">
+              <CloseIcon />
+            </button>
+          </div>
+        )}
         <FacetList
           title="Posture"
           values={POSTURE_ORDER.filter((p) => prep.model.assets.some((a) => postureOf(prep, a.key) === p))}
@@ -189,12 +220,22 @@ export function Assets({
             onToggle={(v) => toggle('weakness', v)}
           />
         )}
-        {activeCount(filters) > 0 && (
-          <button type="button" class="tq-btn tq-btn--ghost cv-clear" onClick={() => setFilters({ ...emptyFilters(), groupBy: filters.groupBy, compact: filters.compact })}>
+        {!phone && activeCount(filters) > 0 && (
+          <button type="button" class="tq-btn tq-btn--ghost cv-clear" onClick={clear}>
             Clear filters
           </button>
         )}
-      </aside>
+        {phone && (
+          <div class="cv-sheet-f">
+            <button type="button" class="tq-btn" disabled={chosen === 0} onClick={clear}>
+              Clear filters
+            </button>
+            <button type="button" class="tq-btn tq-btn--primary" onClick={closeFilters}>
+              Show {plural(rows.length, 'asset')}
+            </button>
+          </div>
+        )}
+      </div>
 
       <main class="cv-main">
         <div class="cv-toolbar">
@@ -210,25 +251,37 @@ export function Assets({
             />
             <span class="tq-kbd">/</span>
           </label>
-          <span class="tq-spacer" />
-          <span class="tq-label" id="cv-groupby-l">
-            Group by
-          </span>
-          <span class="tq-seg" role="group" aria-labelledby="cv-groupby-l">
-            {(
-              [
-                ['posture', 'Posture'],
-                ['type', 'Type'],
-                ...(mig ? ([['item', 'Item']] as const) : []),
-                ...(categories.length ? ([['category', 'Category']] as const) : []),
-                ['none', 'None'],
-              ] as const
-            ).map(([v, l]) => (
-              <button key={v} type="button" aria-pressed={filters.groupBy === v} onClick={() => setFilters({ ...filters, groupBy: v })}>
-                {l}
+          {phone ? (
+            <>
+              <button type="button" class="tq-btn" aria-haspopup="dialog" aria-expanded={showFilters} onClick={() => setShowFilters(true)}>
+                Filters{chosen > 0 && <span class="tq-kbd">{fmtInt(chosen)}</span>}
               </button>
-            ))}
-          </span>
+              <label class="cv-select cv-groupby">
+                <span class="tq-label">Group by</span>
+                <select value={filters.groupBy} onChange={(e) => setFilters({ ...filters, groupBy: (e.target as HTMLSelectElement).value as AssetFilters['groupBy'] })}>
+                  {groupings.map(([v, l]) => (
+                    <option key={v} value={v}>
+                      {l}
+                    </option>
+                  ))}
+                </select>
+              </label>
+            </>
+          ) : (
+            <>
+              <span class="tq-spacer" />
+              <span class="tq-label" id="cv-groupby-l">
+                Group by
+              </span>
+              <span class="tq-seg" role="group" aria-labelledby="cv-groupby-l">
+                {groupings.map(([v, l]) => (
+                  <button key={v} type="button" aria-pressed={filters.groupBy === v} onClick={() => setFilters({ ...filters, groupBy: v })}>
+                    {l}
+                  </button>
+                ))}
+              </span>
+            </>
+          )}
           <button
             type="button"
             class="cv-icon-toggle"
@@ -241,7 +294,7 @@ export function Assets({
         </div>
 
         <div class="tq-panel cv-table-panel">
-          <table class={filters.compact ? 'tq-table tq-table--compact cv-assets' : 'tq-table cv-assets'}>
+          <table class={filters.compact ? 'tq-table tq-table--compact cv-assets cv-assets--list' : 'tq-table cv-assets cv-assets--list'}>
             <colgroup>
               <col class="cv-c-asset" />
               <col class="cv-c-type" />

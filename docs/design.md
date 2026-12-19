@@ -229,6 +229,31 @@ viewer does with it.
 - **Two small dependencies,** both bundled: js-yaml (the YAML 1.2 core
   schema, so dates stay text) and marked (its tokens only).
 
+### 3.8 Phones: decided while building it
+
+- **One viewer, not two.** The same HTML file adapts to the screen, so a
+  link or an embedded CBOM works on every device and no view is missing
+  on one. The visual system says nothing about small screens; these rules
+  are ours, made with its tokens.
+- **Three separate questions,** asked in CSS, for screens only (print is
+  unchanged):
+  - *Is it narrow?* Up to 900px, a phone or a tablet held upright, there
+    is one column. Up to 1100px the details lie over the asset list.
+  - *Is it used by finger?* Then controls are at least 40px high, and
+    text fields use 16px text, below which iPhones zoom in on them.
+  - *Can it hover?* If not, tapping something that has a tooltip shows
+    its words at the foot of the screen.
+- **The page never scrolls sideways.** Tables become one block per row,
+  each value with its label. Only the tabs, tables inside documents,
+  hashes and code scroll sideways, each in its own box.
+- **Sheets.** On a narrow screen, filters, an asset's details and a
+  component's details cover the screen. The phone's Back closes the
+  sheet, not the view.
+- **What is folded or left out.** The asset list shows name, type and
+  posture; occurrences, places and provider are in the details. In
+  Migration each item's assets are folded under a line with their number,
+  and in Documents the file list is folded above the document.
+
 ## 4. The asset list (home screen)
 
 One row per asset:

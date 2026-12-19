@@ -9,6 +9,7 @@ import { Glyph, PostureBadge } from '../parts/posture';
 import { categoryLabel } from '../../model/tq';
 import { basisWords, buildsLine, WeaknessList } from '../parts/tq';
 import { ItemLinks } from '../parts/migration';
+import { useSheet } from '../phone';
 
 /** One line of evidence: its source type for the EvidenceRef label. */
 export function evidenceKind(location: string, line?: number): string {
@@ -45,9 +46,10 @@ export function usedIn(prep: Prepared, node: Node): Node[] {
 
 export function AssetDrawer({ prep, node, onClose }: { prep: Prepared; node: Node; onClose: () => void }) {
   const ref = useRef<HTMLElement>(null);
+  const close = useSheet(true, onClose, ref);
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') onClose();
+      if (e.key === 'Escape') close();
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
@@ -73,14 +75,14 @@ export function AssetDrawer({ prep, node, onClose }: { prep: Prepared; node: Nod
     .slice(0, 5);
 
   return (
-    <aside class="tq-drawer cv-drawer" ref={ref} aria-label={`Details of ${node.name}`}>
+    <aside class="tq-drawer cv-drawer" ref={ref} tabIndex={-1} aria-label={`Details of ${node.name}`}>
       <div class="tq-drawer-h">
         <div class="cv-drawer-top">
           <div class="tq-label">
             {prep.typeLabel.get(node.key)}
             {prov.length > 0 && <> · {prov.map((p) => p.name).join(', ')}</>}
           </div>
-          <button type="button" class="tq-btn tq-btn--ghost cv-icon-btn" onClick={onClose} aria-label="Close details (Esc)">
+          <button type="button" class="tq-btn tq-btn--ghost cv-icon-btn" onClick={close} aria-label="Close details (Esc)">
             <CloseIcon />
           </button>
         </div>

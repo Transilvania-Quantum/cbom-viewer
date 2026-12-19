@@ -30,7 +30,7 @@ export function RawProperties({ props, model, hide }: { props: Property[]; model
           <div class="tq-label">
             {ns} <span class="tq-count">{list.length}</span>
           </div>
-          <table class="tq-table tq-table--compact cv-props-table">
+          <table class="tq-table tq-table--compact cv-props-table cv-st">
             <tbody>
               {list.map((p) => (
                 <tr key={p.ptr}>

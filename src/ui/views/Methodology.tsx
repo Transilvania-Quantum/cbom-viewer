@@ -86,7 +86,7 @@ export function Methodology({ prep, refDate }: { prep?: Prepared; refDate: strin
       </div>
 
       <Panel title="Quantum posture" right={<span class="small cv-muted">evaluated at {fmtDate(refDate)}</span>}>
-        <table class="tq-table cv-rules">
+        <table class="tq-table cv-rules cv-st">
           <colgroup>
             <col class="cv-c-rule" />
             <col />
@@ -109,7 +109,7 @@ export function Methodology({ prep, refDate }: { prep?: Prepared; refDate: strin
                   </span>
                 </td>
                 <td class="cv-wrap">{r.when}</td>
-                <td class="small cv-ink2">{r.basis}</td>
+                <td class="small cv-ink2" data-l="Basis">{r.basis}</td>
               </tr>
             ))}
           </tbody>
@@ -182,7 +182,7 @@ export function Methodology({ prep, refDate }: { prep?: Prepared; refDate: strin
           default of the tools that write them). They record what the standard has no field for: where an asset is used, how it is known, which builds
           have it, why its levels are what they are, and how the analysis was done. The viewer reads these; any other property of ours is shown raw.
         </p>
-        <table class="tq-table tq-table--compact cv-tq-props">
+        <table class="tq-table tq-table--compact cv-tq-props cv-st">
           <thead>
             <tr>
               <th>Property</th>
@@ -211,7 +211,7 @@ export function Methodology({ prep, refDate }: { prep?: Prepared; refDate: strin
           cbom-tools writes the CBOM with the decisions and documents behind it. Opened as a folder, or embedded with it, the viewer reads them too. They are
           TQ’s decisions, reviewed by people; the posture beside each asset stays the viewer’s, from NIST’s decisions.
         </p>
-        <table class="tq-table tq-table--compact cv-tq-props cv-files-table">
+        <table class="tq-table tq-table--compact cv-tq-props cv-files-table cv-st">
           <thead>
             <tr>
               <th>File</th>

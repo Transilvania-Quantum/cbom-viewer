@@ -41,8 +41,10 @@ export function AppBar({
       <span class="tq-spacer" />
       <OpenMenu onFile={onOpen} onFolder={onOpenFolder} />
       {download && (
-        <button type="button" class="tq-btn" title={download.title} disabled={download.busy} onClick={download.run}>
-          {download.label}
+        <button type="button" class="tq-btn" title={download.title} aria-label={download.label} disabled={download.busy} onClick={download.run}>
+          <span>
+            Download<span class="cv-wide">{download.label.replace('Download', '')}</span>
+          </span>
         </button>
       )}
       <button
@@ -82,8 +84,10 @@ function OpenMenu({ onFile, onFolder }: { onFile: () => void; onFolder: () => vo
   };
   return (
     <span class="cv-menu-box" ref={box}>
-      <button type="button" class="tq-btn" aria-haspopup="menu" aria-expanded={open} onClick={() => setOpen(!open)}>
-        Open CBOM
+      <button type="button" class="tq-btn" aria-haspopup="menu" aria-expanded={open} aria-label="Open CBOM" onClick={() => setOpen(!open)}>
+        <span>
+          Open<span class="cv-wide"> CBOM</span>
+        </span>
       </button>
       {open && (
         <div class="cv-menu" role="menu">
@@ -124,8 +128,15 @@ export function Tabs({
     ['methodology', 'Methodology', true],
   ];
   const tabs = all.filter(([, , on]) => on);
+  // Where the tabs don't all fit they scroll sideways: keep the open one in sight.
+  const bar = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const el = bar.current;
+    const on = el?.querySelector<HTMLElement>('[aria-selected="true"]');
+    if (el && on && el.scrollWidth > el.clientWidth) el.scrollLeft = on.offsetLeft - (el.clientWidth - on.offsetWidth) / 2;
+  }, [active, tabs.length]);
   return (
-    <div class="tq-tabs" role="tablist" aria-label="Views">
+    <div class="tq-tabs" role="tablist" aria-label="Views" ref={bar}>
       {tabs.map(([id, label]) => (
         <button
           key={id}

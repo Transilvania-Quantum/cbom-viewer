@@ -398,7 +398,7 @@ function CipherSuites({ prep, node }: { prep: Prepared; node: Node }) {
   return (
     <div class="cv-sub">
       <div class="tq-label">Cipher suites</div>
-      <table class="tq-table tq-table--compact cv-suites">
+      <table class="tq-table tq-table--compact cv-suites cv-st">
         <thead>
           <tr>
             <th>Suite</th>
@@ -424,7 +424,7 @@ function CipherSuites({ prep, node }: { prep: Prepared; node: Node }) {
                   <NotStated />
                 )}
               </td>
-              <td class="tq-mono cv-wrap">
+              <td class="tq-mono cv-wrap" data-l="Groups and signature schemes">
                 {[...cs.tlsGroups, ...cs.tlsSignatureSchemes].join(', ') || <NotStated />}
               </td>
             </tr>

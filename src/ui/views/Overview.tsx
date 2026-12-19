@@ -221,7 +221,7 @@ function AnalysisPanels({ prep, onWeakness }: { prep: Prepared; onWeakness: () =
                   {scope && scope.builds.length > 0 && (
                     <details class="cv-details">
                       <summary>What each is (scope.yaml)</summary>
-                      <table class="tq-table tq-table--compact cv-scope-builds">
+                      <table class="tq-table tq-table--compact cv-scope-builds cv-st">
                         <thead>
                           <tr>
                             <th>Build</th>
@@ -239,7 +239,7 @@ function AnalysisPanels({ prep, onWeakness }: { prep: Prepared; onWeakness: () =
                                 {b.artifact}
                                 {b.installer && <div>{b.installer}</div>}
                               </td>
-                              <td>{b.signing ?? <span class="cv-absent">not signed</span>}</td>
+                              <td data-l="Signed with">{b.signing ?? <span class="cv-absent">not signed</span>}</td>
                             </tr>
                           ))}
                         </tbody>
@@ -269,7 +269,7 @@ function AnalysisPanels({ prep, onWeakness }: { prep: Prepared; onWeakness: () =
                       <summary>
                         Scope: {plural(d.code.include.length, 'pattern')} in, {fmtInt(d.code.exclude.length)} out
                       </summary>
-                      <table class="tq-table tq-table--compact cv-scope">
+                      <table class="tq-table tq-table--compact cv-scope cv-st">
                         <tbody>
                           {d.code.include.map((p, i) => (
                             <tr key={'i' + i}>
@@ -385,7 +385,7 @@ function AnalysisPanels({ prep, onWeakness }: { prep: Prepared; onWeakness: () =
         foot="Weaknesses the CBOM states, apart from quantum posture."
         bodyClass="cv-flush"
       >
-        <table class="tq-table tq-table--compact cv-weak-table">
+        <table class="tq-table tq-table--compact cv-weak-table cv-st">
           <thead>
             <tr>
               <th>Asset</th>
@@ -648,7 +648,7 @@ function DocumentPanels({ prep }: { prep: Prepared }) {
       </Panel>
 
       <Panel title="What the CBOM states">
-        <table class="tq-table tq-table--compact cv-coverage">
+        <table class="tq-table tq-table--compact cv-coverage cv-st cv-st--head2">
           <tbody>
             <tr>
               <td>Descriptions</td>

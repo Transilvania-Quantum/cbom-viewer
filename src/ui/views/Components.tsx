@@ -1,5 +1,5 @@
 import { Fragment } from 'preact';
-import { useEffect, useMemo, useState } from 'preact/hooks';
+import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
 import type { Prepared } from '../../model/prepare';
 import { postureOf } from '../../model/prepare';
 import type { Json, Node } from '../../model/types';
@@ -11,6 +11,7 @@ import { assetHref, AssetToken, CloseIcon, NotStated, Row, tokenParams } from '.
 import { PostureBar } from '../parts/posture';
 import { RawProperties } from '../parts/props';
 import { buildsLine } from '../parts/tq';
+import { useSheet } from '../phone';
 import { sourcesOf } from '../../model/citations';
 import { ptrJoin } from '../../model/read';
 
@@ -78,7 +79,7 @@ export function Components({ prep, selected, setSelected }: { prep: Prepared; se
         </td>
         <td class="cv-ellipsis">{r.n.kind === 'system' ? `${r.n.type} · system` : r.n.type}</td>
         <td class="tq-mono cv-ellipsis">{r.n.version ?? <span class="cv-absent">—</span>}</td>
-        <td class="num tq-mono">{r.provides.length ? fmtInt(r.provides.length) : <span class="cv-absent">0</span>}</td>
+        <td class="num tq-mono" data-l="Provides">{r.provides.length ? fmtInt(r.provides.length) : <span class="cv-absent">0</span>}</td>
         <td>{r.provides.length > 0 && <PostureBar counts={c} inline legend={false} label={`Assets ${r.n.name} provides`} />}</td>
         <td class="num tq-mono">{r.ev ? fmtInt(r.ev) : ''}</td>
         <td class="cv-ellipsis">
@@ -103,7 +104,7 @@ export function Components({ prep, selected, setSelected }: { prep: Prepared; se
           {m.hasDependencies ? '' : 'This document has no dependencies section, so no provider is stated and every dependency is unknown.'}
         </p>
         <div class="tq-panel cv-table-panel">
-          <table class="tq-table cv-assets">
+          <table class="tq-table cv-assets cv-comps">
             <colgroup>
               <col class="cv-c-comp" />
               <col class="cv-c-ctype" />
@@ -154,9 +155,11 @@ export function Components({ prep, selected, setSelected }: { prep: Prepared; se
 
 function ComponentDrawer({ prep, node, onClose }: { prep: Prepared; node: Node; onClose: () => void }) {
   const m = prep.model;
+  const ref = useRef<HTMLElement>(null);
+  const close = useSheet(true, onClose, ref, true);
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') onClose();
+      if (e.key === 'Escape') close();
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
@@ -187,11 +190,11 @@ function ComponentDrawer({ prep, node, onClose }: { prep: Prepared; node: Node; 
   const notShown = t?.builds && t.shown ? t.builds.filter((b) => !t.shown!.includes(b)) : [];
 
   return (
-    <aside class="tq-drawer cv-drawer" aria-label={`Details of ${node.name}`}>
+    <aside class="tq-drawer cv-drawer" ref={ref} tabIndex={-1} aria-label={`Details of ${node.name}`}>
       <div class="tq-drawer-h">
         <div class="cv-drawer-top">
           <div class="tq-label">{node.kind === 'system' ? `${node.type} · the system this BOM describes` : node.type}</div>
-          <button type="button" class="tq-btn tq-btn--ghost cv-icon-btn" onClick={onClose} aria-label="Close details (Esc)">
+          <button type="button" class="tq-btn tq-btn--ghost cv-icon-btn" onClick={close} aria-label="Close details (Esc)">
             <CloseIcon />
           </button>
         </div>

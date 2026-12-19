@@ -44,7 +44,18 @@ names the CBOM when the folder has more than one at its top, and
 `--exclude builds/` leaves a part out. Files whose names start with a dot
 are never embedded. When the viewer is served over http(s),
 `index.html?cbom=path/to/cbom.json` opens a CBOM from the same server,
-with the known files beside it.
+with the known files beside it. A server can't be asked what a folder
+holds, so to show every file (the evidence, the CBOMs of the builds) put a
+`files.json` beside the CBOM that lists them:
+
+```json
+{ "files": [{ "path": "evidence/SHA256SUMS", "size": 1234 }] }
+```
+
+Paths are relative to the CBOM's folder; `size`, in bytes, is optional.
+Each file is fetched when it is first read.
+
+The mark in the header links to transilvania-quantum.com/cbom/.
 
 The same file works on phones and tablets: the views fit the screen, and
 filters and details open as sheets that Back closes. A phone can open a
@@ -72,16 +83,16 @@ npm run typecheck
   properties, posture and why, what the CBOM states about it, connections
   in both directions, occurrences by origin, file and line, and who said
   so.
-- **Migration** (with migration.yaml): what to change, who can change it
-  and what to move to, one item per use of cryptography, in the order of
-  report.md, each with its status and assets. Items are also on the
-  Overview, the asset page and each category, and a filter and grouping
-  of Assets.
 - **Categories** (with our properties): the checklist of places to look,
   one section per category, with its question, its answer, its assets and
   its migration items.
 - **Components:** the system and libraries, what each provides, and their
   dependencies.
+- **Migration** (with migration.yaml): what to change, who can change it
+  and what to move to, one item per use of cryptography, in the order of
+  report.md, each with its status and assets. Items are also on the
+  Overview, the asset page and each category, and a filter and grouping
+  of Assets.
 - **Findings** (with findings/*.json): every finding of each surface and
   what became of it (evidence, a counted catch-all hit, set aside by the
   inventory), the inventory's decisions with their matchers, what each

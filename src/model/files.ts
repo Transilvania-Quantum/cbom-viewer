@@ -19,8 +19,9 @@ export interface FileSet {
   folder?: string;
   files: Map<string, GivenFile>;
   /**
-   * A served viewer cannot list a folder: it fetches a file by its path when
-   * asked, and answers undefined when the server has none.
+   * A served viewer cannot list a folder: without a files.json beside the CBOM
+   * it fetches a file by its path when asked, and answers undefined when the
+   * server has none.
    */
   fetch?: (path: string) => Promise<GivenFile | undefined>;
 }
@@ -42,6 +43,27 @@ export function roleOf(path: string, cbomPath?: string): FileRole {
   if (/^findings\/[^/]+\.json$/.test(p)) return 'findings';
   if (p.startsWith('evidence/')) return 'evidence';
   return 'other';
+}
+
+/**
+ * The list a website puts beside a CBOM, because a server can't be asked what
+ * a folder holds: `{"files": [{"path": "evidence/SHA256SUMS", "size": 1234}]}`.
+ */
+export const LIST_FILE = 'files.json';
+
+/** Reads that list. Only plain paths inside the folder are kept; undefined when the text is no such list. */
+export function parseFileList(text: string): { path: string; size?: number }[] | undefined {
+  let json: unknown;
+  try {
+    json = JSON.parse(text);
+  } catch {
+    return undefined;
+  }
+  const files = (json as { files?: unknown } | null)?.files;
+  if (!Array.isArray(files)) return undefined;
+  return files
+    .filter((f): f is { path: string; size?: unknown } => typeof f?.path === 'string' && f.path !== '' && resolvePath('', f.path) === f.path)
+    .map((f) => ({ path: f.path, size: typeof f.size === 'number' ? f.size : undefined }));
 }
 
 function isCbomName(name: string) {

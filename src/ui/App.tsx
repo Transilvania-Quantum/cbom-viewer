@@ -33,7 +33,7 @@ interface Route {
   doc?: string;
 }
 
-const TABS: TabId[] = ['overview', 'migration', 'assets', 'categories', 'components', 'findings', 'documents', 'methodology'];
+const TABS: TabId[] = ['overview', 'assets', 'categories', 'components', 'migration', 'findings', 'documents', 'methodology'];
 
 function parseHash(hash: string): Route | undefined {
   const parts = hash.replace(/^#\/?/, '').split('/');
@@ -253,7 +253,7 @@ export function App() {
     fetch(url, { credentials: 'same-origin' })
       .then(async (res) => {
         if (!res.ok) throw new Error(`the server answered ${res.status} ${res.statusText}`.trim());
-        const served = setFromServer(url, await res.blob());
+        const served = await setFromServer(url, await res.blob());
         await openSet(served.set, served.cbomPath);
       })
       .catch((e: unknown) => {

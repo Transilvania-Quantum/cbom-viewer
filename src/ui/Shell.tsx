@@ -5,8 +5,11 @@ import { DATES, dateStatus } from './dates';
 import { fmtDate, fmtInt } from '../format';
 import { ThemeIcon } from './parts/bits';
 
+/** Our website's page about CBOMs: where the mark in the header leads, from any copy of the viewer. */
+const HOME = 'https://transilvania-quantum.com/cbom/';
+
 export type Theme = 'light' | 'dark';
-export type TabId = 'overview' | 'migration' | 'assets' | 'categories' | 'components' | 'findings' | 'documents' | 'methodology';
+export type TabId = 'overview' | 'assets' | 'categories' | 'components' | 'migration' | 'findings' | 'documents' | 'methodology';
 
 export function AppBar({
   crumb,
@@ -28,8 +31,10 @@ export function AppBar({
   const to = theme === 'light' ? 'dark' : 'light';
   return (
     <header class="tq-appbar">
-      <img class="tq-logo" src={markWhite} alt="" />
-      <span class="tq-wordmark">Transilvania Quantum</span>
+      <a class="cv-home" href={HOME} title="To transilvania-quantum.com" aria-label="Transilvania Quantum, our website">
+        <img class="tq-logo" src={markWhite} alt="" />
+        <span class="tq-wordmark">Transilvania Quantum</span>
+      </a>
       <span class="tq-sep" />
       <span class="tq-brand">CBOM Viewer</span>
       {crumb && (
@@ -119,10 +124,10 @@ export function Tabs({
 }) {
   const all: [TabId, string, boolean][] = [
     ['overview', 'Overview', true],
-    ['migration', 'Migration', !!has.migration],
     ['assets', 'Assets', true],
     ['categories', 'Categories', !!has.categories],
     ['components', 'Components', true],
+    ['migration', 'Migration', !!has.migration],
     ['findings', 'Findings', !!has.findings],
     ['documents', 'Documents', !!has.documents],
     ['methodology', 'Methodology', true],

@@ -177,12 +177,19 @@ viewer does with it.
   in Documents downloads that folder. Served with `?cbom=`, the viewer
   can't list the folder, so the button says Download files: the ones it
   found.
+- **A served folder can say what it holds** (2026-12-19). With a
+  `files.json` beside the CBOM, written by whoever publishes it, a served
+  folder reads like one opened from disk: evidence and builds are listed,
+  a build's CBOM opens in the viewer, and the download is the whole
+  folder. Files are fetched when first read, so opening a CBOM costs one
+  small request more. The list is the website's, not a deliverable, and
+  does not appear in Documents.
 - **Three views, named after what they show.** Migration
   (migration.yaml), Findings (findings/*.json read with inventory.yaml)
-  and Documents (every file of the folder). Tabs: Overview, Migration,
-  Assets, Categories, Components, Findings, Documents, Methodology: the
-  decisions next to the overview, the evidence after what it is
-  evidence for.
+  and Documents (every file of the folder). Tabs: Overview, Assets,
+  Categories, Components, Migration, Findings, Documents, Methodology:
+  first what the CBOM holds, then what to do about it, then the evidence
+  (Migration moved from second place on 2026-12-19).
 - **Migration items in the report's order** (by group, then by status,
   as report.py), numbered as in report.md so the two read side by side.
   Each item: its status, what is known, who can fix it, what to move to,

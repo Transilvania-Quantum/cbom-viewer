@@ -56,6 +56,9 @@ b, strong { font-weight: 600; }
 .cv-crumb { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
 .tq-appbar { flex: none; }
 .tq-appbar .tq-brand, .tq-appbar .tq-wordmark { flex: none; }
+.cv-home { display: inline-flex; align-items: center; gap: var(--space-3); flex: none; min-height: var(--control-h); color: var(--on-shell); text-decoration: none; }
+.cv-home .tq-wordmark { text-decoration: underline; text-decoration-color: var(--on-shell-muted); text-decoration-thickness: 1px; text-underline-offset: 4px; }
+.cv-home:hover .tq-wordmark { text-decoration-color: currentColor; }
 .tq-tabs button[disabled] { color: var(--ink-muted); opacity: 0.6; cursor: default; }
 
 .cv-page { box-sizing: border-box; width: 100%; max-width: 1280px; margin: 0 auto; padding: var(--space-5); }
@@ -496,6 +499,7 @@ b, strong { font-weight: 600; }
 @media screen and (pointer: coarse) {
   :root { --control-h: 40px; }
   .tq-appbar { height: auto; min-height: 56px; }
+  .cv-home { margin: 0 calc(var(--space-2) * -1); padding: 0 var(--space-2); }
   .tq-tabs button { height: 44px; }
   .tq-chip, .tq-seg button, .cv-more, .cv-clear, .cv-doc-dl, .cv-item-foot .tq-btn { height: 40px; }
   .tq-input .tq-kbd { display: none; }

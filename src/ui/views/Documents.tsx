@@ -90,7 +90,7 @@ export function Documents({ prep, path: route, onOpenCbom }: { prep: Prepared; p
   );
 }
 
-type Loaded = { kind: 'text'; text: string; bytes: Uint8Array<ArrayBuffer> } | { kind: 'binary'; bytes: Uint8Array<ArrayBuffer> } | { kind: 'missing' } | { kind: 'folder'; files: FolderFile[] };
+type Loaded = { kind: 'text'; text: string; bytes: Uint8Array<ArrayBuffer> } | { kind: 'binary'; bytes: Uint8Array<ArrayBuffer> } | { kind: 'missing' } | { kind: 'unread'; why: string } | { kind: 'folder'; files: FolderFile[] };
 
 /** Files larger than this are offered for download, not shown. */
 const SHOW_LIMIT = 1_500_000;
@@ -117,7 +117,7 @@ function DocumentBody({ prep, path, frag, onOpenCbom }: { prep: Prepared; path: 
       const bytes = await f.bytes();
       if (!live) return;
       setLoaded(looksLikeText(bytes) ? { kind: 'text', text: decodeText(bytes), bytes } : { kind: 'binary', bytes });
-    })().catch(() => live && setLoaded({ kind: 'missing' }));
+    })().catch((e: unknown) => live && setLoaded({ kind: 'unread', why: e instanceof Error ? e.message : String(e) }));
     return () => {
       live = false;
     };
@@ -220,6 +220,13 @@ function DocumentBody({ prep, path, frag, onOpenCbom }: { prep: Prepared; path: 
       <>
         {header}
         <p class="cv-notice">This file is not among the files opened{d.set.fetch ? ', and the server has none at this path' : ''}.</p>
+      </>
+    );
+  if (loaded.kind === 'unread')
+    return (
+      <>
+        {header}
+        <p class="cv-notice">This file could not be read: {loaded.why}.</p>
       </>
     );
   if (loaded.kind === 'folder')

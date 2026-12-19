@@ -4,7 +4,7 @@
  * or the server the viewer was loaded from (?cbom=). And how they are saved
  * again: a file as it is, a folder as a zip.
  */
-import { normalizePath, stripFolder, type FileSet, type GivenFile } from '../model/files';
+import { decodeText, LIST_FILE, normalizePath, parseFileList, stripFolder, type FileSet, type GivenFile } from '../model/files';
 import { zipFiles } from '../model/zip';
 
 function fromFile(path: string, file: File): GivenFile {
@@ -137,30 +137,51 @@ export function setFromPage(doc: Document = document): { set: FileSet; cbomPath:
 // ── Served ─────────────────────────────────────────────────────────────────
 
 /**
- * A CBOM on the server the viewer came from, and the files of its folder,
- * fetched by path when asked. Only the same origin, and only below the CBOM's
- * folder: resolvePath never climbs above it.
+ * A CBOM on the server the viewer came from, and the files of its folder.
+ * With a files.json beside the CBOM the folder is known, and reads like one
+ * opened from disk, each file fetched when it is first read. Without it, the
+ * known files are fetched by path when asked. Only the same origin, and only
+ * below the CBOM's folder: resolvePath never climbs above it.
  */
-export function setFromServer(cbom: URL, blob: Blob): { set: FileSet; cbomPath: string } {
+export async function setFromServer(cbom: URL, blob: Blob): Promise<{ set: FileSet; cbomPath: string }> {
   const name = decodeURIComponent(cbom.pathname.split('/').pop() || 'cbom.json');
   const base = new URL('.', cbom);
   const folder = decodeURIComponent(base.pathname.replace(/\/$/, '').split('/').pop() || '') || undefined;
   const files = new Map<string, GivenFile>([[name, { path: name, size: blob.size, bytes: async () => new Uint8Array(await blob.arrayBuffer()) }]]);
-  const fetchFile = async (path: string): Promise<GivenFile | undefined> => {
+  const get = async (path: string): Promise<Blob> => {
     const url = new URL(path.split('/').map(encodeURIComponent).join('/'), base);
-    if (url.origin !== location.origin || !url.pathname.startsWith(base.pathname)) return undefined;
+    if (url.origin !== location.origin || !url.pathname.startsWith(base.pathname)) throw new Error('it is outside the folder of the CBOM');
+    const res = await fetch(url, { credentials: 'same-origin' });
+    if (!res.ok) throw new Error(`the server answered ${res.status} ${res.statusText}`.trim());
+    // A server that answers every path with its index page has no such file.
+    if (/text\/html/.test(res.headers.get('content-type') ?? '') && !/\.html?$/i.test(path)) throw new Error('the server has no such file');
+    return res.blob();
+  };
+  const fetchFile = async (path: string): Promise<GivenFile | undefined> => {
     try {
-      const res = await fetch(url, { credentials: 'same-origin' });
-      if (!res.ok) return undefined;
-      const b = await res.blob();
-      // A server that answers every path with its index page has no such file.
-      if (/text\/html/.test(res.headers.get('content-type') ?? '') && !/\.html?$/i.test(path)) return undefined;
+      const b = await get(path);
       return { path, size: b.size, bytes: async () => new Uint8Array(await b.arrayBuffer()) };
     } catch {
       return undefined;
     }
   };
-  return { set: { folder, files, fetch: fetchFile }, cbomPath: name };
+
+  const listFile = await fetchFile(LIST_FILE);
+  const list = listFile && parseFileList(decodeText(await listFile.bytes()));
+  if (!list) return { set: { folder, files, fetch: fetchFile }, cbomPath: name };
+  for (const { path, size } of list) {
+    if (files.has(path)) continue;
+    let cached: Promise<Uint8Array<ArrayBuffer>> | undefined;
+    const load = async () => new Uint8Array(await (await get(path)).arrayBuffer());
+    // A failed download is not kept: the next reader asks again.
+    const bytes = () =>
+      (cached ??= load().catch((e: unknown) => {
+        cached = undefined;
+        throw e;
+      }));
+    files.set(path, { path, size, bytes });
+  }
+  return { set: { folder, files }, cbomPath: name };
 }
 
 // ── Saved again ────────────────────────────────────────────────────────────
@@ -177,8 +198,8 @@ export function saveBlob(blob: Blob, name: string) {
 }
 
 /**
- * What the download of several files is called. A server can't be asked what a
- * folder holds, so from there it is the files found, not the folder.
+ * What the download of several files is called. From a server that doesn't say
+ * what the folder holds, it is the files found, not the folder.
  */
 export function folderDownload(set: FileSet): { label: string; title: string } {
   if (set.fetch) return { label: 'Download files', title: 'A zip of the files the viewer found on the server' };
